@@ -180,19 +180,26 @@ function translateAuthError(error) {
 
 async function localSignUp({ fullName = '', email, password }) {
     const cleanEmail = email.trim().toLowerCase();
-    const { data, error } = await supabaseClient.auth.signUp({
-        email: cleanEmail,
-        password,
-        options: { data: { full_name: fullName.trim() || cleanEmail.split('@')[0] } }
-    });
-    if (error) return { error: translateAuthError(error) };
-    if (!data.session) {
-        return { info: 'Pendaftaran berhasil. Silakan cek email Anda untuk konfirmasi, lalu masuk.' };
-    }
     try {
-        return { session: await loadAll() };
+        const resp = await fetch(`${SUPABASE_URL}/functions/v1/dk-register`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                apikey: SUPABASE_PUBLISHABLE_KEY
+            },
+            body: JSON.stringify({
+                email: cleanEmail,
+                password,
+                fullName: fullName.trim() || cleanEmail.split('@')[0]
+            })
+        });
+        const body = await resp.json().catch(() => ({}));
+        if (!resp.ok || body.error) {
+            return { error: translateAuthError({ message: body.error || 'Gagal mendaftar.' }) };
+        }
+        return await localSignIn({ identifier: cleanEmail, password });
     } catch (err) {
-        return { error: err.message };
+        return { error: err.message || 'Gagal terhubung ke server pendaftaran.' };
     }
 }
 
