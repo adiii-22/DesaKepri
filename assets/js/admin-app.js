@@ -58,6 +58,9 @@
             case 'community':
                 renderCommunityTab(container);
                 break;
+            case 'certificates':
+                renderCertificatesTab(container);
+                break;
         }
     }
 
@@ -603,6 +606,237 @@
                     renderActiveTab();
                 }
             });
+        });
+    }
+
+    // 6. PENGATURAN SERTIFIKAT & TANDA TANGAN
+    function renderCertificatesTab(container) {
+        const cfg = getCertificateSettings();
+
+        container.innerHTML = `
+            <div class="admin-two-col">
+                <section class="panel-card">
+                    <div class="panel-card-head">
+                        <div>
+                            <h2 class="panel-card-title">Pengaturan Sertifikat</h2>
+                            <p class="panel-card-sub">Atur batas nilai minimal, redaksi, penandatangan, dan gambar tanda tangan sertifikat.</p>
+                        </div>
+                    </div>
+                    <form id="certSettingsForm" class="panel-form">
+                        <div class="form-row-2">
+                            <div class="f-group">
+                                <label for="certMinScore">Nilai Minimal Sertifikat (0 - 100)</label>
+                                <input type="number" id="certMinScore" class="f-input" min="0" max="100" value="${escapeHtml(String(cfg.minScore))}" required>
+                            </div>
+                            <div class="f-group">
+                                <label for="certIssueCity">Kota Terbit</label>
+                                <input type="text" id="certIssueCity" class="f-input" value="${escapeHtml(cfg.issueCity)}" required>
+                            </div>
+                        </div>
+                        <div class="f-group">
+                            <label for="certHeaderTitle">Nama Instansi (Header)</label>
+                            <input type="text" id="certHeaderTitle" class="f-input" value="${escapeHtml(cfg.headerTitle)}" required>
+                        </div>
+                        <div class="f-group">
+                            <label for="certHeaderSub">Sub-Header Instansi</label>
+                            <input type="text" id="certHeaderSub" class="f-input" value="${escapeHtml(cfg.headerSub)}" required>
+                        </div>
+                        <div class="f-group">
+                            <label for="certTitleInput">Judul Sertifikat</label>
+                            <input type="text" id="certTitleInput" class="f-input" value="${escapeHtml(cfg.certTitle)}" required>
+                        </div>
+                        <div class="form-row-2">
+                            <div class="f-group">
+                                <label for="certSignerTitle">Jabatan Penandatangan</label>
+                                <input type="text" id="certSignerTitle" class="f-input" value="${escapeHtml(cfg.signerTitle)}" required>
+                            </div>
+                            <div class="f-group">
+                                <label for="certSignerName">Nama Penandatangan</label>
+                                <input type="text" id="certSignerName" class="f-input" value="${escapeHtml(cfg.signerName)}" required>
+                            </div>
+                        </div>
+                        <div class="f-group">
+                            <label>Upload Tanda Tangan (PNG/JPG/WebP/SVG, maks. 1 MB)</label>
+                            <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-top:4px;">
+                                <div style="width:160px; height:70px; border:1px dashed #cbd5e1; border-radius:8px; background:#f8fafc; display:flex; align-items:center; justify-content:center; overflow:hidden; padding:4px;">
+                                    <img id="certSigPreview" src="${escapeHtml(cfg.signatureUrl)}" alt="Pratinjau Tanda Tangan"
+                                        style="max-width:100%; max-height:100%; object-fit:contain; ${cfg.signatureUrl ? '' : 'display:none;'}">
+                                    <span id="certSigEmpty" style="font-size:11px; color:#94a3b8; ${cfg.signatureUrl ? 'display:none;' : ''}">Belum ada TTD</span>
+                                </div>
+                                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                                    <input type="file" id="certSigInput" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden>
+                                    <button type="button" class="btn-sm" id="certSigPickBtn" style="background:#f1f5f9; color:var(--text); border:1px solid var(--border);">Pilih Tanda Tangan</button>
+                                    <button type="button" class="btn-sm btn-danger" id="certSigRemoveBtn" style="${cfg.signatureUrl ? '' : 'display:none;'}">Hapus TTD</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="certSettingsErr" style="font-size:12.5px; color:#b91c1c; display:none;"></div>
+                        <div id="certSettingsMsg" style="font-size:12.5px; color:var(--green-dark); font-weight:600; display:none;">Pengaturan sertifikat berhasil disimpan.</div>
+                        <div>
+                            <button type="submit" class="btn-sm" id="certSaveBtn" style="padding:10px 18px; font-size:13px;">Simpan Pengaturan Sertifikat</button>
+                        </div>
+                    </form>
+                </section>
+
+                <section class="panel-card">
+                    <div class="panel-card-head">
+                        <div>
+                            <h2 class="panel-card-title">Pratinjau Sertifikat</h2>
+                            <p class="panel-card-sub">Tampilan sertifikat yang akan dilihat dan dicetak oleh peserta.</p>
+                        </div>
+                    </div>
+                    <div style="padding:18px 22px 22px;">
+                        <div id="certAdminPreview" style="border:5px double var(--green-dark); outline:2px solid #d4a017; outline-offset:-9px; padding:22px 18px; text-align:center; border-radius:10px; background:linear-gradient(180deg, #ffffff 0%, #f6fbf8 100%);"></div>
+                    </div>
+                </section>
+            </div>
+        `;
+
+        const sigInput = document.getElementById('certSigInput');
+        const sigPreview = document.getElementById('certSigPreview');
+        const sigEmpty = document.getElementById('certSigEmpty');
+        const sigPickBtn = document.getElementById('certSigPickBtn');
+        const sigRemoveBtn = document.getElementById('certSigRemoveBtn');
+        const errEl = document.getElementById('certSettingsErr');
+        const msgEl = document.getElementById('certSettingsMsg');
+        const saveBtn = document.getElementById('certSaveBtn');
+        const previewBox = document.getElementById('certAdminPreview');
+
+        let selectedSigFile = null;
+        let removeSig = false;
+        let activeSigSrc = cfg.signatureUrl || '';
+        let sigObjectUrl = null;
+
+        function updateCertPreview() {
+            const headerTitle = document.getElementById('certHeaderTitle').value.trim() || cfg.headerTitle;
+            const headerSub = document.getElementById('certHeaderSub').value.trim() || cfg.headerSub;
+            const certTitle = document.getElementById('certTitleInput').value.trim() || cfg.certTitle;
+            const issueCity = document.getElementById('certIssueCity').value.trim() || cfg.issueCity;
+            const signerTitle = document.getElementById('certSignerTitle').value.trim() || cfg.signerTitle;
+            const signerName = document.getElementById('certSignerName').value.trim() || cfg.signerName;
+            const minScore = document.getElementById('certMinScore').value || cfg.minScore;
+
+            previewBox.innerHTML = `
+                <p style="font-size:10px; letter-spacing:1.2px; font-weight:700; color:var(--green-dark); margin:0;">${escapeHtml(headerTitle)}</p>
+                <p style="font-size:9.5px; font-weight:600; color:var(--text-muted); margin:2px 0 10px;">${escapeHtml(headerSub)}</p>
+                <h3 style="font-size:18px; font-weight:700; letter-spacing:1px; color:#0a6233; margin:0 0 4px;">${escapeHtml(certTitle)}</h3>
+                <p style="font-size:10.5px; color:var(--text-soft); margin:0 0 12px;">Nomor: <strong>DK/2026/DK-01/CONTOH</strong></p>
+                <p style="font-size:11px; color:var(--text-soft); margin:0 0 4px;">Diberikan dengan hormat kepada:</p>
+                <div style="font-size:16px; font-weight:700; color:var(--green-dark); border-bottom:1.5px solid #d4a017; display:inline-block; padding:0 14px 2px; margin-bottom:4px;">Nama Peserta</div>
+                <p style="font-size:11px; color:var(--text-muted); margin:2px 0 12px;">Aparatur Desa &middot; Provinsi Kepulauan Riau</p>
+                <p style="font-size:11px; color:var(--text-soft); margin:0 0 4px;">Telah menyelesaikan pelatihan dengan nilai minimal <strong>${escapeHtml(String(minScore))}</strong>:</p>
+                <p style="font-size:13px; font-weight:700; margin:0 0 16px;">Tata Kelola Pemerintahan Desa (DK-01)</p>
+                <div style="display:flex; justify-content:flex-end;">
+                    <div style="text-align:center; min-width:170px;">
+                        <div style="font-size:10.5px; color:var(--text-muted);">${escapeHtml(issueCity)}, 10 Des 2026</div>
+                        <div style="font-size:10.5px; font-weight:600; color:var(--text); margin-bottom:6px;">${escapeHtml(signerTitle)}</div>
+                        ${activeSigSrc
+                            ? `<img src="${escapeHtml(activeSigSrc)}" alt="Tanda Tangan" style="max-height:52px; max-width:150px; object-fit:contain; display:block; margin:4px auto;">`
+                            : '<div style="height:44px;"></div>'}
+                        <div style="font-size:11.5px; font-weight:700; color:var(--green-dark); text-decoration:underline;">${escapeHtml(signerName)}</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        updateCertPreview();
+
+        ['certMinScore', 'certHeaderTitle', 'certHeaderSub', 'certTitleInput', 'certIssueCity', 'certSignerTitle', 'certSignerName']
+            .forEach(id => document.getElementById(id).addEventListener('input', updateCertPreview));
+
+        sigPickBtn.addEventListener('click', () => {
+            errEl.style.display = 'none';
+            sigInput.click();
+        });
+
+        sigInput.addEventListener('change', () => {
+            errEl.style.display = 'none';
+            msgEl.style.display = 'none';
+            const file = sigInput.files && sigInput.files[0];
+            if (!file) return;
+
+            const allowed = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
+            if (!allowed.includes(file.type)) {
+                errEl.textContent = 'Format tanda tangan harus PNG, JPG, WebP, atau SVG.';
+                errEl.style.display = 'block';
+                sigInput.value = '';
+                return;
+            }
+            if (file.size > MAX_AVATAR_BYTES) {
+                errEl.textContent = 'Ukuran file tanda tangan maksimal 1 MB.';
+                errEl.style.display = 'block';
+                sigInput.value = '';
+                return;
+            }
+
+            if (sigObjectUrl) URL.revokeObjectURL(sigObjectUrl);
+            sigObjectUrl = URL.createObjectURL(file);
+            selectedSigFile = file;
+            removeSig = false;
+            activeSigSrc = sigObjectUrl;
+            sigPreview.src = activeSigSrc;
+            sigPreview.style.display = 'block';
+            sigEmpty.style.display = 'none';
+            sigRemoveBtn.style.display = 'inline-flex';
+            updateCertPreview();
+        });
+
+        sigRemoveBtn.addEventListener('click', () => {
+            if (sigObjectUrl) {
+                URL.revokeObjectURL(sigObjectUrl);
+                sigObjectUrl = null;
+            }
+            selectedSigFile = null;
+            removeSig = true;
+            activeSigSrc = '';
+            sigInput.value = '';
+            sigPreview.src = '';
+            sigPreview.style.display = 'none';
+            sigEmpty.style.display = 'block';
+            sigRemoveBtn.style.display = 'none';
+            errEl.style.display = 'none';
+            msgEl.style.display = 'none';
+            updateCertPreview();
+        });
+
+        document.getElementById('certSettingsForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            errEl.style.display = 'none';
+            msgEl.style.display = 'none';
+            saveBtn.disabled = true;
+            saveBtn.textContent = 'Menyimpan...';
+
+            try {
+                let signatureUrl = cfg.signatureUrl || '';
+                if (selectedSigFile) {
+                    signatureUrl = await uploadCertificateSignature(selectedSigFile);
+                    selectedSigFile = null;
+                } else if (removeSig) {
+                    signatureUrl = '';
+                }
+
+                const saved = await saveCertificateSettings({
+                    minScore: Number(document.getElementById('certMinScore').value),
+                    headerTitle: document.getElementById('certHeaderTitle').value,
+                    headerSub: document.getElementById('certHeaderSub').value,
+                    certTitle: document.getElementById('certTitleInput').value,
+                    issueCity: document.getElementById('certIssueCity').value,
+                    signerTitle: document.getElementById('certSignerTitle').value,
+                    signerName: document.getElementById('certSignerName').value,
+                    signatureUrl
+                });
+
+                activeSigSrc = saved.signatureUrl || '';
+                removeSig = false;
+                updateCertPreview();
+                msgEl.style.display = 'block';
+            } catch (err) {
+                errEl.textContent = err?.message || 'Gagal menyimpan pengaturan sertifikat.';
+                errEl.style.display = 'block';
+            } finally {
+                saveBtn.disabled = false;
+                saveBtn.textContent = 'Simpan Pengaturan Sertifikat';
+            }
         });
     }
 

@@ -113,19 +113,6 @@
             gap: 10px;
         }
 
-        .admin-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            background: #ebf9f0;
-            color: var(--green-dark);
-            border: 1px solid #b9e8ca;
-            padding: 6px 12px;
-            border-radius: 999px;
-            font-size: 12px;
-            font-weight: 600;
-        }
-
         .btn-header {
             display: inline-flex;
             align-items: center;
@@ -429,10 +416,6 @@
                 padding: 0 14px;
             }
 
-            .admin-badge {
-                display: none;
-            }
-
             .header-sub {
                 display: none;
             }
@@ -459,7 +442,6 @@
         </div>
 
         <div class="header-right">
-            <span class="admin-badge" id="adminEmailBadge">Admin</span>
             <a href="index.html" class="btn-header btn-portal">Lihat Portal</a>
             <button type="button" class="btn-header btn-logout" id="logoutBtn">Keluar</button>
         </div>
@@ -474,6 +456,7 @@
             <button type="button" class="admin-nav-btn" data-tab="materials">Kelola Materi</button>
             <button type="button" class="admin-nav-btn" data-tab="quizzes">Kelola Kuis</button>
             <button type="button" class="admin-nav-btn" data-tab="community">Pengumuman &amp; Forum</button>
+            <button type="button" class="admin-nav-btn" data-tab="certificates">Pengaturan Sertifikat</button>
         </nav>
 
         <div id="adminContent"></div>
@@ -486,10 +469,9 @@
     <script>
         dbOnReady(function initAdminGuard(session) {
             const guardStyle = document.getElementById('auth-guard-style');
-            const badge = document.getElementById('adminEmailBadge');
 
             if (!session) {
-                window.location.replace('login.html');
+                window.location.replace('admin-login.html');
                 return;
             }
 
@@ -498,15 +480,11 @@
                 return;
             }
 
-            if (badge) {
-                badge.textContent = `Admin: ${session.email || 'media'}`;
-            }
-
             if (guardStyle) guardStyle.remove();
 
             document.getElementById('logoutBtn').addEventListener('click', async () => {
                 await clearLocalSession();
-                window.location.replace('login.html');
+                window.location.replace('admin-login.html');
             });
         });
     </script>

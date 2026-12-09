@@ -5,6 +5,10 @@
     let kelasLevelFilter = 'Semua';
     let materiClassFilter = 'all';
 
+    function getCertMinScore() {
+        return getCertificateSettings().minScore;
+    }
+
     function escapeHtml(str) {
         return String(str || '')
             .replace(/&/g, '&amp;')
@@ -109,7 +113,11 @@
         const avgScore = quizVals.length
             ? (quizVals.reduce((acc, q) => acc + q.score, 0) / quizVals.length).toFixed(1)
             : '0.0';
-        const certCount = quizVals.filter(q => q.passed).length;
+        const isAdmin = isAdminSession(currentSession);
+        const minScore = getCertMinScore();
+        const certCount = isAdmin
+            ? classes.length
+            : quizVals.filter(q => (q.score || 0) >= minScore).length;
 
         const statEls = document.querySelectorAll('#view-dashboard .stat-card .stat-val');
         if (statEls.length >= 4) {
@@ -117,6 +125,14 @@
             statEls[1].textContent = String(completedMatCount);
             statEls[2].textContent = String(avgScore);
             statEls[3].textContent = String(certCount);
+        }
+
+        const qbEls = document.querySelectorAll('#view-dashboard .quick-banner .qb-num');
+        if (qbEls.length >= 4) {
+            qbEls[0].textContent = String(enrolledCount);
+            qbEls[1].textContent = String(completedMatCount);
+            qbEls[2].textContent = String(avgScore);
+            qbEls[3].textContent = String(certCount);
         }
 
         const badge = document.querySelector('.bell .badge');
@@ -726,6 +742,8 @@
     function renderSertifikat(container) {
         const classes = getClasses();
         const progress = getUserProgress(currentSession.id);
+        const certCfg = getCertificateSettings();
+        const minScore = certCfg.minScore;
 
         container.innerHTML = `
             <div class="panel-head">
@@ -733,15 +751,22 @@
                     <svg class="panel-head-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="6"/><path d="M9 14l-3 7 6-3 6 3-3-7"/></svg>
                     <div>
                         <h1 class="panel-head-title">Sertifikat Kompetensi</h1>
-                        <p class="panel-head-sub">Sertifikat otomatis terbuka setelah Anda lulus kuis kelas dengan nilai minimal 70.</p>
+                        <p class="panel-head-sub">Sertifikat otomatis terbuka setelah Anda mencapai nilai kuis minimal ${minScore}.</p>
                     </div>
                 </div>
             </div>
 
             <div class="two-col-grid">
                 ${classes.map(cls => {
+                    const isAdmin = isAdminSession(currentSession);
                     const res = progress.quizResults[cls.id];
-                    const unlocked = Boolean(res && res.passed);
+                    const unlocked = isAdmin || Boolean(res && res.score >= minScore);
+                    const unlockedText = res && res.score >= minScore
+                        ? `Lulus dengan nilai <strong>${res.score}</strong> pada ${formatDate(res.date)}.`
+                        : 'Akses khusus admin (tanpa nilai minimum).';
+                    const lockedText = res
+                        ? `Nilai Anda saat ini <strong>${res.score}</strong>. Capai nilai minimal <strong>${minScore}</strong> untuk mengakses sertifikat.`
+                        : `Selesaikan kuis modul ini dengan nilai minimal <strong>${minScore}</strong> untuk mengakses sertifikat.`;
                     return `
                     <div class="cert-card ${unlocked ? '' : 'locked'}">
                         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
@@ -750,13 +775,12 @@
                         </div>
                         <h3 style="font-size:15px; font-weight:700;">${escapeHtml(cls.title)}</h3>
                         <p style="font-size:12.5px; color:var(--text-muted);">
-                            ${unlocked
-                                ? `Lulus dengan nilai <strong>${res.score}</strong> pada ${formatDate(res.date)}.`
-                                : 'Selesaikan kuis modul ini dengan nilai minimal 70 untuk membuka sertifikat.'}
+                            ${unlocked ? unlockedText : lockedText}
                         </p>
-                        ${unlocked
-                            ? `<button type="button" class="p-btn p-btn-primary" data-view-cert="${escapeHtml(cls.id)}">Lihat Sertifikat</button>`
-                            : `<button type="button" class="p-btn" data-goto-quiz="${escapeHtml(cls.id)}">Kerjakan Kuis</button>`}
+                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                            <button type="button" class="p-btn ${unlocked ? 'p-btn-primary' : ''}" data-view-cert="${escapeHtml(cls.id)}">Lihat Sertifikat</button>
+                            ${unlocked ? '' : `<button type="button" class="p-btn p-btn-primary" data-goto-quiz="${escapeHtml(cls.id)}">Kerjakan Kuis</button>`}
+                        </div>
                     </div>`;
                 }).join('')}
             </div>
@@ -764,20 +788,84 @@
 
         container.querySelectorAll('[data-view-cert]').forEach(btn => {
             btn.addEventListener('click', () => {
+                const isAdmin = isAdminSession(currentSession);
                 const cls = classes.find(c => c.id === btn.dataset.viewCert);
                 const res = progress.quizResults[cls.id];
-                openModal('Sertifikat Kelulusan', `
-                    <div style="border:4px double var(--green-dark); padding:26px 22px; text-align:center; border-radius:10px; background:#fbfefc;">
-                        <p style="font-size:11px; letter-spacing:1.5px; font-weight:700; color:var(--green-dark);">DPMD DU KCAPIL PROVINSI KEPULAUAN RIAU</p>
-                        <h2 style="font-size:22px; font-weight:700; margin:8px 0 4px;">SERTIFIKAT KELULUSAN</h2>
-                        <p style="font-size:12.5px; color:var(--text-soft); margin-bottom:16px;">Diberikan kepada:</p>
-                        <div style="font-size:20px; font-weight:700; color:var(--green-dark); margin-bottom:4px;">${escapeHtml(currentSession.full_name || currentSession.email)}</div>
-                        <p style="font-size:12.5px; color:var(--text-muted); margin-bottom:16px;">${escapeHtml(currentSession.position || 'Aparatur Desa')} &middot; ${escapeHtml(currentSession.village || 'Provinsi Kepulauan Riau')}</p>
-                        <p style="font-size:13px; margin-bottom:6px;">Telah menyelesaikan pelatihan:</p>
-                        <p style="font-size:15px; font-weight:700; margin-bottom:14px;">${escapeHtml(cls.title)} (${escapeHtml(cls.code)})</p>
-                        <p style="font-size:12px; color:var(--text-soft);">Nilai Evaluasi: <strong>${res.score}</strong> &middot; Tanggal: ${formatDate(res.date)}</p>
+
+                if (!isAdmin && (!res || res.score < minScore)) {
+                    const statusText = res
+                        ? `Nilai evaluasi Anda untuk modul <strong>${escapeHtml(cls.title)}</strong> saat ini adalah <strong>${res.score}</strong>.`
+                        : `Anda belum mengerjakan kuis evaluasi untuk modul <strong>${escapeHtml(cls.title)}</strong>.`;
+                    openModal('Peringatan Akses Sertifikat', `
+                        <div style="background:#fffbeb; border:1px solid #fcd34d; border-radius:10px; padding:16px; color:#92400e;">
+                            <p style="font-weight:700; font-size:14px; margin:0 0 6px;">Sertifikat Belum Dapat Diakses</p>
+                            <p style="font-size:13px; margin:0 0 8px;">${statusText}</p>
+                            <p style="font-size:13px; margin:0;">Nilai minimal untuk membuka dan mengakses sertifikat adalah <strong>${minScore}</strong>. Silakan kerjakan ulang kuis untuk mencapai nilai ${minScore}.</p>
+                        </div>
+                        <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
+                            <button type="button" class="p-btn" id="certWarnCloseBtn">Tutup</button>
+                            <button type="button" class="p-btn p-btn-primary" id="certWarnQuizBtn">Kerjakan Kuis Sekarang</button>
+                        </div>
+                    `);
+                    document.getElementById('certWarnCloseBtn')?.addEventListener('click', closeModal);
+                    document.getElementById('certWarnQuizBtn')?.addEventListener('click', () => openQuizModal(cls.id));
+                    return;
+                }
+
+                const certDateIso = res?.date || new Date().toISOString();
+                const certScoreText = res?.score !== undefined ? String(res.score) : '-';
+                const certYear = new Date(certDateIso).getFullYear();
+                const shortUid = String(currentSession.id || 'USER').replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase();
+                const certNumber = `DK/${certYear}/${cls.code}/${shortUid}`;
+
+                openModal('Sertifikat Kompetensi', `
+                    <div id="certPrintableArea" style="position:relative; border:6px double var(--green-dark); outline:2px solid #d4a017; outline-offset:-11px; padding:28px 26px 24px; text-align:center; border-radius:10px; background:linear-gradient(180deg, #ffffff 0%, #f6fbf8 100%);">
+                        <div style="display:flex; align-items:center; justify-content:center; gap:14px; margin-bottom:10px;">
+                            <div class="logo-kepri-bg" style="width:42px; height:46px; background-size:contain; background-repeat:no-repeat; background-position:center;" role="img" aria-label="Logo Provinsi Kepulauan Riau"></div>
+                            <div class="logo-silentur-bg" style="width:46px; height:46px; background-size:contain; background-repeat:no-repeat; background-position:center;" role="img" aria-label="Logo SILENTUR DESA KEPRI"></div>
+                        </div>
+                        <p style="font-size:11px; letter-spacing:1.4px; font-weight:700; color:var(--green-dark); margin:0;">${escapeHtml(certCfg.headerTitle)}</p>
+                        <p style="font-size:10.5px; letter-spacing:0.8px; font-weight:600; color:var(--text-muted); margin:2px 0 12px;">${escapeHtml(certCfg.headerSub)}</p>
+                        <h2 style="font-size:24px; font-weight:700; letter-spacing:1.5px; color:#0a6233; margin:0 0 4px;">${escapeHtml(certCfg.certTitle)}</h2>
+                        <p style="font-size:11.5px; color:var(--text-soft); margin:0 0 16px;">Nomor: <strong>${escapeHtml(certNumber)}</strong></p>
+
+                        <p style="font-size:12.5px; color:var(--text-soft); margin:0 0 6px;">Diberikan dengan hormat kepada:</p>
+                        <div style="font-size:22px; font-weight:700; color:var(--green-dark); margin-bottom:4px; border-bottom:1.5px solid #d4a017; display:inline-block; padding:0 18px 4px;">
+                            ${escapeHtml(currentSession.full_name || currentSession.email)}
+                        </div>
+                        <p style="font-size:12.5px; color:var(--text-muted); margin:6px 0 16px;">
+                            ${escapeHtml(currentSession.position || 'Aparatur Desa')} &middot; ${escapeHtml(currentSession.village || 'Provinsi Kepulauan Riau')}
+                        </p>
+
+                        <p style="font-size:12.5px; color:var(--text-soft); margin:0 0 6px;">Telah menyelesaikan dan lulus evaluasi pelatihan pada portal <strong>SILENTUR DESA KEPRI</strong>:</p>
+                        <p style="font-size:15.5px; font-weight:700; color:#1f2937; margin:0 0 10px;">${escapeHtml(cls.title)} (${escapeHtml(cls.code)})</p>
+                        <p style="font-size:12px; color:var(--text-soft); margin:0 0 22px;">
+                            Nilai Evaluasi: <strong style="color:var(--green-dark);">${escapeHtml(certScoreText)}</strong> &middot; Tanggal Lulus: <strong>${escapeHtml(formatDate(certDateIso))}</strong>
+                        </p>
+
+                        <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:16px; margin-top:12px; padding-top:10px; text-align:left;">
+                            <div style="font-size:11px; color:var(--text-soft); line-height:1.5;">
+                                <div>Diterbitkan secara elektronik oleh</div>
+                                <div><strong>Portal SILENTUR DESA KEPRI</strong></div>
+                            </div>
+                            <div style="text-align:center; min-width:210px;">
+                                <div style="font-size:11.5px; color:var(--text-muted);">${escapeHtml(certCfg.issueCity)}, ${escapeHtml(formatDate(certDateIso))}</div>
+                                <div style="font-size:11.5px; font-weight:600; color:var(--text); margin-bottom:6px;">${escapeHtml(certCfg.signerTitle)}</div>
+                                ${certCfg.signatureUrl
+                                    ? `<img src="${escapeHtml(certCfg.signatureUrl)}" alt="Tanda Tangan" style="max-height:60px; max-width:170px; object-fit:contain; display:block; margin:4px auto;">`
+                                    : '<div style="height:42px;"></div>'}
+                                <div style="font-size:12.5px; font-weight:700; color:var(--green-dark); text-decoration:underline;">${escapeHtml(certCfg.signerName)}</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="cert-print-actions" style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
+                        <button type="button" class="p-btn" id="certCloseBtn">Tutup</button>
+                        <button type="button" class="p-btn p-btn-primary" id="certPrintBtn">Cetak / Simpan PDF</button>
                     </div>
                 `);
+
+                document.getElementById('certPrintBtn')?.addEventListener('click', () => window.print());
+                document.getElementById('certCloseBtn')?.addEventListener('click', closeModal);
             });
         });
 
@@ -823,6 +911,10 @@
 
     // 8. PROFIL
     function renderProfil(container) {
+        const headerAvatar = document.getElementById('headerUserAvatar');
+        const defaultAvatarSrc = headerAvatar?.dataset.defaultSrc || headerAvatar?.getAttribute('src') || '';
+        const initialAvatarSrc = currentSession.avatar_url || defaultAvatarSrc;
+
         container.innerHTML = `
             <div class="panel-head">
                 <div class="panel-head-left">
@@ -835,6 +927,21 @@
             </div>
             <div class="surface-card" style="max-width:560px;">
                 <form id="profileForm">
+                    <div class="p-form-group">
+                        <label>Foto Profil</label>
+                        <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap; margin-top:4px;">
+                            <img id="profAvatarPreview" src="${escapeHtml(initialAvatarSrc)}" alt="Foto Profil"
+                                style="width:76px; height:76px; border-radius:50%; object-fit:cover; border:2px solid var(--border); background:#f1f5f9;">
+                            <div style="display:flex; flex-direction:column; gap:8px;">
+                                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                                    <input type="file" id="profAvatarInput" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+                                    <button type="button" class="p-btn p-btn-outline" id="profAvatarPickBtn">Pilih Foto</button>
+                                    <button type="button" class="p-btn p-btn-outline" id="profAvatarRemoveBtn" style="color:#b91c1c; ${currentSession.avatar_url ? '' : 'display:none;'}">Hapus Foto</button>
+                                </div>
+                                <span style="font-size:12px; color:var(--text-muted);">Format JPG, PNG, WebP, atau GIF. Maksimal 1 MB.</span>
+                            </div>
+                        </div>
+                    </div>
                     <div class="p-form-group">
                         <label for="profName">Nama Lengkap</label>
                         <input type="text" class="p-input" id="profName" value="${escapeHtml(currentSession.full_name || '')}" required>
@@ -851,25 +958,119 @@
                         <label for="profVillage">Asal Desa / Kabupaten</label>
                         <input type="text" class="p-input" id="profVillage" value="${escapeHtml(currentSession.village || 'Provinsi Kepulauan Riau')}">
                     </div>
+                    <div id="profErr" style="font-size:12.5px; color:#b91c1c; margin-bottom:10px; display:none;"></div>
                     <div id="profMsg" style="font-size:12.5px; color:var(--green-dark); margin-bottom:10px; display:none;">Profil berhasil diperbarui.</div>
-                    <button type="submit" class="p-btn p-btn-primary">Simpan Perubahan</button>
+                    <button type="submit" class="p-btn p-btn-primary" id="profSaveBtn">Simpan Perubahan</button>
                 </form>
             </div>
         `;
 
-        document.getElementById('profileForm').addEventListener('submit', (e) => {
+        const avatarPreview = document.getElementById('profAvatarPreview');
+        const avatarInput = document.getElementById('profAvatarInput');
+        const pickBtn = document.getElementById('profAvatarPickBtn');
+        const removeBtn = document.getElementById('profAvatarRemoveBtn');
+        const errEl = document.getElementById('profErr');
+        const msgEl = document.getElementById('profMsg');
+        const saveBtn = document.getElementById('profSaveBtn');
+
+        let selectedFile = null;
+        let removeAvatar = false;
+        let previewObjectUrl = null;
+
+        avatarPreview.addEventListener('error', () => {
+            if (defaultAvatarSrc && avatarPreview.src !== defaultAvatarSrc) {
+                avatarPreview.src = defaultAvatarSrc;
+            }
+        });
+
+        pickBtn.addEventListener('click', () => {
+            errEl.style.display = 'none';
+            avatarInput.click();
+        });
+
+        avatarInput.addEventListener('change', () => {
+            errEl.style.display = 'none';
+            msgEl.style.display = 'none';
+            const file = avatarInput.files && avatarInput.files[0];
+            if (!file) return;
+
+            if (!ALLOWED_AVATAR_TYPES.includes(file.type)) {
+                errEl.textContent = 'Format foto harus JPG, PNG, WebP, atau GIF.';
+                errEl.style.display = 'block';
+                avatarInput.value = '';
+                return;
+            }
+            if (file.size > MAX_AVATAR_BYTES) {
+                const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
+                errEl.textContent = `Ukuran foto (${sizeMb} MB) melebihi batas maksimal 1 MB.`;
+                errEl.style.display = 'block';
+                avatarInput.value = '';
+                return;
+            }
+
+            if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
+            previewObjectUrl = URL.createObjectURL(file);
+            selectedFile = file;
+            removeAvatar = false;
+            avatarPreview.src = previewObjectUrl;
+            removeBtn.style.display = 'inline-flex';
+        });
+
+        removeBtn.addEventListener('click', () => {
+            if (previewObjectUrl) {
+                URL.revokeObjectURL(previewObjectUrl);
+                previewObjectUrl = null;
+            }
+            selectedFile = null;
+            removeAvatar = true;
+            avatarInput.value = '';
+            avatarPreview.src = defaultAvatarSrc;
+            removeBtn.style.display = 'none';
+            errEl.style.display = 'none';
+            msgEl.style.display = 'none';
+        });
+
+        document.getElementById('profileForm').addEventListener('submit', async (e) => {
             e.preventDefault();
-            const updated = updateUserProfile(currentSession.id, {
-                full_name: document.getElementById('profName').value,
-                position: document.getElementById('profPos').value,
-                village: document.getElementById('profVillage').value
-            });
-            if (updated) {
-                currentSession = getLocalSession();
-                const greetingEl = document.getElementById('userGreetingName');
-                if (greetingEl) greetingEl.textContent = currentSession.full_name;
-                const msg = document.getElementById('profMsg');
-                msg.style.display = 'block';
+            errEl.style.display = 'none';
+            msgEl.style.display = 'none';
+            saveBtn.disabled = true;
+            saveBtn.textContent = 'Menyimpan...';
+
+            try {
+                let nextAvatarUrl;
+                if (selectedFile) {
+                    nextAvatarUrl = await uploadProfileAvatar(currentSession.id, selectedFile);
+                    selectedFile = null;
+                } else if (removeAvatar) {
+                    nextAvatarUrl = '';
+                }
+
+                const updated = updateUserProfile(currentSession.id, {
+                    full_name: document.getElementById('profName').value,
+                    position: document.getElementById('profPos').value,
+                    village: document.getElementById('profVillage').value,
+                    avatar_url: nextAvatarUrl
+                });
+
+                if (updated) {
+                    currentSession = getLocalSession();
+                    const greetingEl = document.getElementById('userGreetingName');
+                    if (greetingEl) greetingEl.textContent = currentSession.full_name;
+                    if (headerAvatar) {
+                        headerAvatar.src = currentSession.avatar_url || defaultAvatarSrc;
+                        headerAvatar.alt = `Foto ${currentSession.full_name}`;
+                    }
+                    removeAvatar = false;
+                    removeBtn.style.display = currentSession.avatar_url ? 'inline-flex' : 'none';
+                    msgEl.style.display = 'block';
+                }
+            } catch (err) {
+                errEl.textContent = err?.message || 'Gagal mengunggah foto profil. Pastikan migrasi Supabase sudah dijalankan.';
+                errEl.style.display = 'block';
+            } finally {
+                saveBtn.disabled = false;
+                saveBtn.textContent = 'Simpan Perubahan';
             }
         });
     }
@@ -935,6 +1136,32 @@
         document.querySelectorAll('[data-nav-target]').forEach(el => {
             el.addEventListener('click', (e) => {
                 e.preventDefault();
+                if (el.dataset.navTarget === 'sertifikat' && el.classList.contains('qb-cta') && currentSession && !isAdminSession(currentSession)) {
+                    const minScore = getCertMinScore();
+                    const progress = getUserProgress(currentSession.id);
+                    const hasCert = Object.values(progress.quizResults || {}).some(q => (q.score || 0) >= minScore);
+                    if (!hasCert) {
+                        openModal('Peringatan Akses Sertifikat', `
+                            <div style="background:#fffbeb; border:1px solid #fcd34d; border-radius:10px; padding:16px; color:#92400e;">
+                                <p style="font-weight:700; font-size:14px; margin:0 0 6px;">Sertifikat Belum Tersedia</p>
+                                <p style="font-size:13px; margin:0;">Anda belum memiliki modul dengan nilai minimal <strong>${minScore}</strong>. Selesaikan kuis evaluasi hingga mencapai nilai ${minScore} untuk dapat mengakses sertifikat.</p>
+                            </div>
+                            <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px; flex-wrap:wrap;">
+                                <button type="button" class="p-btn" id="qbCertListBtn">Lihat Daftar Sertifikat</button>
+                                <button type="button" class="p-btn p-btn-primary" id="qbCertQuizBtn">Kerjakan Kuis</button>
+                            </div>
+                        `);
+                        document.getElementById('qbCertListBtn')?.addEventListener('click', () => {
+                            closeModal();
+                            navigateTo('sertifikat');
+                        });
+                        document.getElementById('qbCertQuizBtn')?.addEventListener('click', () => {
+                            closeModal();
+                            navigateTo('kuis');
+                        });
+                        return;
+                    }
+                }
                 navigateTo(el.dataset.navTarget);
             });
         });

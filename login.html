@@ -346,6 +346,10 @@
             Belum punya akun? <button type="button" id="switchBtn">Daftar di sini</button>
         </p>
 
+        <p class="auth-switch" style="margin-top:8px;">
+            Administrator? <a href="admin-login.html" style="color:var(--green-dark); font-weight:600;">Login Panel Admin</a>
+        </p>
+
         <div class="auth-footer">DPMD DU KCAPIL — Provinsi Kepulauan Riau</div>
     </main>
 
@@ -366,14 +370,17 @@
 
         let mode = 'login';
 
-        function redirectAfterLogin(session) {
-            window.location.replace(isAdminSession(session) ? 'admin.html' : 'index.html');
+        function redirectAfterLogin() {
+            window.location.replace('index.html');
         }
 
-        // Jika sudah login, langsung arahkan sesuai role
+        // Jika sudah login sebagai peserta, arahkan ke portal; jika admin, arahkan ke panel admin
         dbReady.then(existingSession => {
-            if (existingSession) redirectAfterLogin(existingSession);
-            else if (dbInitError) showMessage('Gagal terhubung ke server: ' + dbInitError.message, 'error');
+            if (existingSession) {
+                window.location.replace(isAdminSession(existingSession) ? 'admin.html' : 'index.html');
+            } else if (dbInitError) {
+                showMessage('Gagal terhubung ke server: ' + dbInitError.message, 'error');
+            }
         });
 
         function showMessage(text, type) {
@@ -447,6 +454,15 @@
             const res = mode === 'register'
                 ? await localSignUp({ email, password })
                 : await localSignIn({ identifier: email, password });
+
+            if (!res.error && !res.info && isAdminSession(res.session)) {
+                await clearLocalSession();
+                submitBtn.disabled = false;
+                submitBtn.textContent = label;
+                showMessage('Email atau kata sandi salah.', 'error');
+                return;
+            }
+
             submitBtn.disabled = false;
             submitBtn.textContent = label;
 
@@ -455,7 +471,7 @@
             } else if (res.info) {
                 showMessage(res.info, 'success');
             } else {
-                redirectAfterLogin(res.session);
+                redirectAfterLogin();
             }
         });
     </script>

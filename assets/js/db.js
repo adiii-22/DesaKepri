@@ -4,6 +4,19 @@
 
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
+const DEFAULT_CERT_SETTINGS = {
+    minScore: 80,
+    headerTitle: 'PEMERINTAH PROVINSI KEPULAUAN RIAU',
+    headerSub: 'DPMD DU KCAPIL PROVINSI KEPULAUAN RIAU',
+    certTitle: 'SERTIFIKAT KOMPETENSI',
+    issueCity: 'Tanjungpinang',
+    signerTitle: 'Kepala DPMD DU KCAPIL',
+    signerName: 'MISBARDI, S.Sos., M.Si',
+    signatureUrl: ''
+};
+
+const CERT_SETTINGS_STORAGE_KEY = 'dk_certificate_settings';
+
 const dbCache = {
     session: null,
     users: [],
@@ -12,7 +25,8 @@ const dbCache = {
     quizzes: [],
     announcements: [],
     forum: [],
-    progress: null
+    progress: null,
+    certSettings: { ...DEFAULT_CERT_SETTINGS }
 };
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -96,6 +110,7 @@ function toSession(profile) {
         full_name: profile.full_name,
         position: profile.position || 'Aparatur Desa',
         village: profile.village || 'Provinsi Kepulauan Riau',
+        avatar_url: profile.avatar_url || '',
         role: profile.role || 'user'
     };
 }
@@ -140,6 +155,8 @@ async function loadAll() {
     if (isAdminSession(dbCache.session)) {
         dbCache.users = await fetchAll(supabaseClient.from('dk_profiles').select('*').eq('role', 'user').order('created_at'));
     }
+
+    await loadCertificateSettings();
 
     return dbCache.session;
 }
@@ -221,16 +238,57 @@ async function clearLocalSession() {
     await supabaseClient.auth.signOut({ scope: 'local' });
 }
 
-function updateUserProfile(userId, { full_name, position, village }) {
+const MAX_AVATAR_BYTES = 1024 * 1024; // 1 MB
+const ALLOWED_AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+
+function updateUserProfile(userId, { full_name, position, village, avatar_url }) {
     if (!dbCache.session || dbCache.session.id !== userId) return null;
     const patch = {
         full_name: full_name.trim() || dbCache.session.full_name,
         position: position.trim() || 'Aparatur Desa',
         village: village.trim() || 'Provinsi Kepulauan Riau'
     };
+    if (avatar_url !== undefined) {
+        patch.avatar_url = avatar_url;
+    }
     dbCache.session = { ...dbCache.session, ...patch };
     enqueueWrite('profil', () => supabaseClient.from('dk_profiles').update(patch).eq('id', userId));
     return getLocalSession();
+}
+
+async function uploadProfileAvatar(userId, file) {
+    if (!file) throw new Error('File foto tidak ditemukan.');
+    if (!ALLOWED_AVATAR_TYPES.includes(file.type)) {
+        throw new Error('Format foto harus JPG, PNG, WebP, atau GIF.');
+    }
+    if (file.size > MAX_AVATAR_BYTES) {
+        throw new Error('Ukuran foto maksimal 1 MB.');
+    }
+
+    const extMap = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
+    const ext = extMap[file.type] || 'jpg';
+    const path = `${userId}/avatar-${Date.now()}.${ext}`;
+
+    const { error: uploadErr } = await supabaseClient.storage
+        .from('dk-avatars')
+        .upload(path, file, { upsert: true, contentType: file.type });
+
+    if (uploadErr) throw uploadErr;
+
+    const { data } = supabaseClient.storage.from('dk-avatars').getPublicUrl(path);
+    const publicUrl = data?.publicUrl || '';
+
+    const { error: dbErr } = await supabaseClient
+        .from('dk_profiles')
+        .update({ avatar_url: publicUrl })
+        .eq('id', userId);
+
+    if (dbErr) throw dbErr;
+
+    if (dbCache.session && dbCache.session.id === userId) {
+        dbCache.session = { ...dbCache.session, avatar_url: publicUrl };
+    }
+    return publicUrl;
 }
 
 // ===== Pengguna (khusus admin) =====
@@ -364,4 +422,118 @@ function getClassCompletionPercent(userId, classId) {
     }
     const done = mats.filter(m => p.completedMaterialIds.includes(m.id)).length;
     return Math.round((done / mats.length) * 100);
+}
+
+// ===== Pengaturan Sertifikat & Tanda Tangan =====
+function normalizeCertSettings(raw) {
+    const src = raw || {};
+    const parsedMin = Number(src.minScore ?? src.min_score);
+    return {
+        minScore: Number.isFinite(parsedMin) ? Math.min(100, Math.max(0, Math.round(parsedMin))) : DEFAULT_CERT_SETTINGS.minScore,
+        headerTitle: String(src.headerTitle ?? src.header_title ?? DEFAULT_CERT_SETTINGS.headerTitle).trim() || DEFAULT_CERT_SETTINGS.headerTitle,
+        headerSub: String(src.headerSub ?? src.header_sub ?? DEFAULT_CERT_SETTINGS.headerSub).trim() || DEFAULT_CERT_SETTINGS.headerSub,
+        certTitle: String(src.certTitle ?? src.cert_title ?? DEFAULT_CERT_SETTINGS.certTitle).trim() || DEFAULT_CERT_SETTINGS.certTitle,
+        issueCity: String(src.issueCity ?? src.issue_city ?? DEFAULT_CERT_SETTINGS.issueCity).trim() || DEFAULT_CERT_SETTINGS.issueCity,
+        signerTitle: String(src.signerTitle ?? src.signer_title ?? DEFAULT_CERT_SETTINGS.signerTitle).trim() || DEFAULT_CERT_SETTINGS.signerTitle,
+        signerName: String(src.signerName ?? src.signer_name ?? DEFAULT_CERT_SETTINGS.signerName).trim() || DEFAULT_CERT_SETTINGS.signerName,
+        signatureUrl: String(src.signatureUrl ?? src.signature_url ?? '').trim()
+    };
+}
+
+function readLocalCertSettings() {
+    try {
+        const raw = localStorage.getItem(CERT_SETTINGS_STORAGE_KEY);
+        return raw ? normalizeCertSettings(JSON.parse(raw)) : { ...DEFAULT_CERT_SETTINGS };
+    } catch {
+        return { ...DEFAULT_CERT_SETTINGS };
+    }
+}
+
+function writeLocalCertSettings(cfg) {
+    try {
+        localStorage.setItem(CERT_SETTINGS_STORAGE_KEY, JSON.stringify(cfg));
+    } catch { /* abaikan jika kuota localStorage penuh */ }
+}
+
+async function loadCertificateSettings() {
+    const localFallback = readLocalCertSettings();
+    try {
+        const { data, error } = await supabaseClient
+            .from('dk_certificate_settings')
+            .select('*')
+            .eq('id', 'default')
+            .maybeSingle();
+        if (!error && data) {
+            dbCache.certSettings = normalizeCertSettings(data);
+            writeLocalCertSettings(dbCache.certSettings);
+            return dbCache.certSettings;
+        }
+    } catch { /* gunakan fallback lokal jika tabel belum dimigrasi */ }
+    dbCache.certSettings = localFallback;
+    return dbCache.certSettings;
+}
+
+function getCertificateSettings() {
+    return clone(dbCache.certSettings || DEFAULT_CERT_SETTINGS);
+}
+
+async function saveCertificateSettings(next) {
+    const cfg = normalizeCertSettings({ ...dbCache.certSettings, ...next });
+    dbCache.certSettings = cfg;
+    writeLocalCertSettings(cfg);
+
+    try {
+        const { error } = await supabaseClient.from('dk_certificate_settings').upsert({
+            id: 'default',
+            min_score: cfg.minScore,
+            header_title: cfg.headerTitle,
+            header_sub: cfg.headerSub,
+            cert_title: cfg.certTitle,
+            issue_city: cfg.issueCity,
+            signer_title: cfg.signerTitle,
+            signer_name: cfg.signerName,
+            signature_url: cfg.signatureUrl,
+            updated_at: new Date().toISOString()
+        });
+        if (error) console.warn('[db] simpan pengaturan sertifikat ke Supabase:', error.message);
+    } catch (err) {
+        console.warn('[db] simpan pengaturan sertifikat fallback lokal:', err);
+    }
+    return getCertificateSettings();
+}
+
+function fileToDataUrl(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Gagal membaca file tanda tangan.'));
+        reader.readAsDataURL(file);
+    });
+}
+
+async function uploadCertificateSignature(file) {
+    if (!file) throw new Error('File tanda tangan tidak ditemukan.');
+    const allowed = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
+    if (!allowed.includes(file.type)) {
+        throw new Error('Format tanda tangan harus PNG, JPG, WebP, atau SVG.');
+    }
+    if (file.size > MAX_AVATAR_BYTES) {
+        throw new Error('Ukuran file tanda tangan maksimal 1 MB.');
+    }
+
+    const extMap = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/svg+xml': 'svg' };
+    const ext = extMap[file.type] || 'png';
+    const path = `system/signature-${Date.now()}.${ext}`;
+
+    try {
+        const { error: uploadErr } = await supabaseClient.storage
+            .from('dk-avatars')
+            .upload(path, file, { upsert: true, contentType: file.type });
+        if (!uploadErr) {
+            const { data } = supabaseClient.storage.from('dk-avatars').getPublicUrl(path);
+            if (data?.publicUrl) return data.publicUrl;
+        }
+    } catch { /* fallback ke data URL jika policy storage belum dimigrasi */ }
+
+    return await fileToDataUrl(file);
 }
