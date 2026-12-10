@@ -5,8 +5,30 @@
     let kelasLevelFilter = 'Semua';
     let materiClassFilter = 'all';
 
-    function getCertMinScore() {
-        return getCertificateSettings().minScore;
+    function getCertificateEligibility(userId) {
+        const classes = getClasses();
+        const materials = getMaterials();
+        const quizzes = getQuizzes();
+        const progress = getUserProgress(userId);
+        const classesWithQuiz = classes.filter(c => quizzes.some(q => q.classId === c.id));
+
+        const totalMaterials = materials.length;
+        const completedMaterials = materials.filter(m => progress.completedMaterialIds.includes(m.id)).length;
+        const totalQuizzes = classesWithQuiz.length;
+        const completedQuizzes = classesWithQuiz.filter(c => Boolean(progress.quizResults[c.id])).length;
+
+        const allMaterialsDone = totalMaterials === 0 || completedMaterials >= totalMaterials;
+        const allQuizzesDone = totalQuizzes === 0 || completedQuizzes >= totalQuizzes;
+        const hasContent = totalMaterials > 0 || totalQuizzes > 0;
+        const unlocked = isAdminSession(currentSession) || (hasContent && allMaterialsDone && allQuizzesDone);
+
+        return {
+            totalMaterials,
+            completedMaterials,
+            totalQuizzes,
+            completedQuizzes,
+            unlocked
+        };
     }
 
     function escapeHtml(str) {
@@ -113,11 +135,8 @@
         const avgScore = quizVals.length
             ? (quizVals.reduce((acc, q) => acc + q.score, 0) / quizVals.length).toFixed(1)
             : '0.0';
-        const isAdmin = isAdminSession(currentSession);
-        const minScore = getCertMinScore();
-        const certCount = isAdmin
-            ? classes.length
-            : quizVals.filter(q => (q.score || 0) >= minScore).length;
+        const elig = getCertificateEligibility(currentSession.id);
+        const certCount = elig.unlocked ? 1 : 0;
 
         const statEls = document.querySelectorAll('#view-dashboard .stat-card .stat-val');
         if (statEls.length >= 4) {
@@ -738,12 +757,12 @@
         });
     }
 
-    // 6. SERTIFIKAT
+    // 6. SERTIFIKAT (1 PDF)
     function renderSertifikat(container) {
-        const classes = getClasses();
-        const progress = getUserProgress(currentSession.id);
         const certCfg = getCertificateSettings();
-        const minScore = certCfg.minScore;
+        const elig = getCertificateEligibility(currentSession.id);
+        const isAdmin = isAdminSession(currentSession);
+        const hasPdf = Boolean(certCfg.certificatePdfUrl);
 
         container.innerHTML = `
             <div class="panel-head">
@@ -751,126 +770,88 @@
                     <svg class="panel-head-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="6"/><path d="M9 14l-3 7 6-3 6 3-3-7"/></svg>
                     <div>
                         <h1 class="panel-head-title">Sertifikat Kompetensi</h1>
-                        <p class="panel-head-sub">Sertifikat otomatis terbuka setelah Anda mencapai nilai kuis minimal ${minScore}.</p>
+                        <p class="panel-head-sub">Sertifikat otomatis terbuka setelah seluruh materi dan kuis selesai dikerjakan.</p>
                     </div>
                 </div>
             </div>
 
-            <div class="two-col-grid">
-                ${classes.map(cls => {
-                    const isAdmin = isAdminSession(currentSession);
-                    const res = progress.quizResults[cls.id];
-                    const unlocked = isAdmin || Boolean(res && res.score >= minScore);
-                    const unlockedText = res && res.score >= minScore
-                        ? `Lulus dengan nilai <strong>${res.score}</strong> pada ${formatDate(res.date)}.`
-                        : 'Akses khusus admin (tanpa nilai minimum).';
-                    const lockedText = res
-                        ? `Nilai Anda saat ini <strong>${res.score}</strong>. Capai nilai minimal <strong>${minScore}</strong> untuk mengakses sertifikat.`
-                        : `Selesaikan kuis modul ini dengan nilai minimal <strong>${minScore}</strong> untuk mengakses sertifikat.`;
-                    return `
-                    <div class="cert-card ${unlocked ? '' : 'locked'}">
-                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                            <span class="tag-pill ${unlocked ? '' : 'amber'}">${unlocked ? 'Terbit' : 'Terkunci'}</span>
-                            <span style="font-size:11.5px; color:var(--text-soft);">${escapeHtml(cls.code)}</span>
-                        </div>
-                        <h3 style="font-size:15px; font-weight:700;">${escapeHtml(cls.title)}</h3>
-                        <p style="font-size:12.5px; color:var(--text-muted);">
-                            ${unlocked ? unlockedText : lockedText}
-                        </p>
-                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                            <button type="button" class="p-btn ${unlocked ? 'p-btn-primary' : ''}" data-view-cert="${escapeHtml(cls.id)}">Lihat Sertifikat</button>
-                            ${unlocked ? '' : `<button type="button" class="p-btn p-btn-primary" data-goto-quiz="${escapeHtml(cls.id)}">Kerjakan Kuis</button>`}
-                        </div>
-                    </div>`;
-                }).join('')}
+            <div class="cert-card ${elig.unlocked ? '' : 'locked'}" style="max-width:620px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                    <span class="tag-pill ${elig.unlocked ? '' : 'amber'}">${elig.unlocked ? 'Terbuka' : 'Terkunci'}</span>
+                    <span style="font-size:11.5px; color:var(--text-soft);">${escapeHtml(certCfg.headerSub)}</span>
+                </div>
+                <h3 style="font-size:17px; font-weight:700;">${escapeHtml(certCfg.certTitle)}</h3>
+                <p style="font-size:12.5px; color:var(--text-muted);">
+                    ${isAdmin
+                        ? 'Akses khusus admin aktif (dapat melihat sertifikat kapan saja).'
+                        : elig.unlocked
+                            ? 'Selamat! Anda telah menyelesaikan seluruh materi dan kuis.'
+                            : 'Selesaikan seluruh materi pembelajaran dan seluruh kuis kelas untuk membuka sertifikat.'}
+                </p>
+                <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; margin:6px 0 4px;">
+                    <div style="background:#f8fafc; border:1px solid var(--border); border-radius:8px; padding:10px 12px;">
+                        <div style="font-size:11px; color:var(--text-soft);">Materi Selesai</div>
+                        <div style="font-size:15px; font-weight:700; color:var(--green-dark);">${elig.completedMaterials} / ${elig.totalMaterials}</div>
+                    </div>
+                    <div style="background:#f8fafc; border:1px solid var(--border); border-radius:8px; padding:10px 12px;">
+                        <div style="font-size:11px; color:var(--text-soft);">Kuis Dikerjakan</div>
+                        <div style="font-size:15px; font-weight:700; color:var(--green-dark);">${elig.completedQuizzes} / ${elig.totalQuizzes}</div>
+                    </div>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:4px;">
+                    <button type="button" class="p-btn ${elig.unlocked ? 'p-btn-primary' : ''}" id="openSingleCertBtn">Lihat Sertifikat (PDF)</button>
+                    ${elig.unlocked ? '' : '<button type="button" class="p-btn p-btn-primary" id="certGoQuizBtn">Kerjakan Kuis</button>'}
+                </div>
             </div>
         `;
 
-        container.querySelectorAll('[data-view-cert]').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const isAdmin = isAdminSession(currentSession);
-                const cls = classes.find(c => c.id === btn.dataset.viewCert);
-                const res = progress.quizResults[cls.id];
+        document.getElementById('certGoQuizBtn')?.addEventListener('click', () => navigateTo('kuis'));
 
-                if (!isAdmin && (!res || res.score < minScore)) {
-                    const statusText = res
-                        ? `Nilai evaluasi Anda untuk modul <strong>${escapeHtml(cls.title)}</strong> saat ini adalah <strong>${res.score}</strong>.`
-                        : `Anda belum mengerjakan kuis evaluasi untuk modul <strong>${escapeHtml(cls.title)}</strong>.`;
-                    openModal('Peringatan Akses Sertifikat', `
-                        <div style="background:#fffbeb; border:1px solid #fcd34d; border-radius:10px; padding:16px; color:#92400e;">
-                            <p style="font-weight:700; font-size:14px; margin:0 0 6px;">Sertifikat Belum Dapat Diakses</p>
-                            <p style="font-size:13px; margin:0 0 8px;">${statusText}</p>
-                            <p style="font-size:13px; margin:0;">Nilai minimal untuk membuka dan mengakses sertifikat adalah <strong>${minScore}</strong>. Silakan kerjakan ulang kuis untuk mencapai nilai ${minScore}.</p>
-                        </div>
-                        <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
-                            <button type="button" class="p-btn" id="certWarnCloseBtn">Tutup</button>
-                            <button type="button" class="p-btn p-btn-primary" id="certWarnQuizBtn">Kerjakan Kuis Sekarang</button>
-                        </div>
-                    `);
-                    document.getElementById('certWarnCloseBtn')?.addEventListener('click', closeModal);
-                    document.getElementById('certWarnQuizBtn')?.addEventListener('click', () => openQuizModal(cls.id));
-                    return;
-                }
-
-                const certDateIso = res?.date || new Date().toISOString();
-                const certScoreText = res?.score !== undefined ? String(res.score) : '-';
-                const certYear = new Date(certDateIso).getFullYear();
-                const shortUid = String(currentSession.id || 'USER').replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase();
-                const certNumber = `DK/${certYear}/${cls.code}/${shortUid}`;
-
-                openModal('Sertifikat Kompetensi', `
-                    <div id="certPrintableArea" style="position:relative; border:6px double var(--green-dark); outline:2px solid #d4a017; outline-offset:-11px; padding:28px 26px 24px; text-align:center; border-radius:10px; background:linear-gradient(180deg, #ffffff 0%, #f6fbf8 100%);">
-                        <div style="display:flex; align-items:center; justify-content:center; gap:14px; margin-bottom:10px;">
-                            <div class="logo-kepri-bg" style="width:42px; height:46px; background-size:contain; background-repeat:no-repeat; background-position:center;" role="img" aria-label="Logo Provinsi Kepulauan Riau"></div>
-                            <div class="logo-silentur-bg" style="width:46px; height:46px; background-size:contain; background-repeat:no-repeat; background-position:center;" role="img" aria-label="Logo SILENTUR DESA KEPRI"></div>
-                        </div>
-                        <p style="font-size:11px; letter-spacing:1.4px; font-weight:700; color:var(--green-dark); margin:0;">${escapeHtml(certCfg.headerTitle)}</p>
-                        <p style="font-size:10.5px; letter-spacing:0.8px; font-weight:600; color:var(--text-muted); margin:2px 0 12px;">${escapeHtml(certCfg.headerSub)}</p>
-                        <h2 style="font-size:24px; font-weight:700; letter-spacing:1.5px; color:#0a6233; margin:0 0 4px;">${escapeHtml(certCfg.certTitle)}</h2>
-                        <p style="font-size:11.5px; color:var(--text-soft); margin:0 0 16px;">Nomor: <strong>${escapeHtml(certNumber)}</strong></p>
-
-                        <p style="font-size:12.5px; color:var(--text-soft); margin:0 0 6px;">Diberikan dengan hormat kepada:</p>
-                        <div style="font-size:22px; font-weight:700; color:var(--green-dark); margin-bottom:4px; border-bottom:1.5px solid #d4a017; display:inline-block; padding:0 18px 4px;">
-                            ${escapeHtml(currentSession.full_name || currentSession.email)}
-                        </div>
-                        <p style="font-size:12.5px; color:var(--text-muted); margin:6px 0 16px;">
-                            ${escapeHtml(currentSession.position || 'Aparatur Desa')} &middot; ${escapeHtml(currentSession.village || 'Provinsi Kepulauan Riau')}
-                        </p>
-
-                        <p style="font-size:12.5px; color:var(--text-soft); margin:0 0 6px;">Telah menyelesaikan dan lulus evaluasi pelatihan pada portal <strong>SILENTUR DESA KEPRI</strong>:</p>
-                        <p style="font-size:15.5px; font-weight:700; color:#1f2937; margin:0 0 10px;">${escapeHtml(cls.title)} (${escapeHtml(cls.code)})</p>
-                        <p style="font-size:12px; color:var(--text-soft); margin:0 0 22px;">
-                            Nilai Evaluasi: <strong style="color:var(--green-dark);">${escapeHtml(certScoreText)}</strong> &middot; Tanggal Lulus: <strong>${escapeHtml(formatDate(certDateIso))}</strong>
-                        </p>
-
-                        <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:16px; margin-top:12px; padding-top:10px; text-align:left;">
-                            <div style="font-size:11px; color:var(--text-soft); line-height:1.5;">
-                                <div>Diterbitkan secara elektronik oleh</div>
-                                <div><strong>Portal SILENTUR DESA KEPRI</strong></div>
-                            </div>
-                            <div style="text-align:center; min-width:210px;">
-                                <div style="font-size:11.5px; color:var(--text-muted);">${escapeHtml(certCfg.issueCity)}, ${escapeHtml(formatDate(certDateIso))}</div>
-                                <div style="font-size:11.5px; font-weight:600; color:var(--text); margin-bottom:6px;">${escapeHtml(certCfg.signerTitle)}</div>
-                                ${certCfg.signatureUrl
-                                    ? `<img src="${escapeHtml(certCfg.signatureUrl)}" alt="Tanda Tangan" style="max-height:60px; max-width:170px; object-fit:contain; display:block; margin:4px auto;">`
-                                    : '<div style="height:42px;"></div>'}
-                                <div style="font-size:12.5px; font-weight:700; color:var(--green-dark); text-decoration:underline;">${escapeHtml(certCfg.signerName)}</div>
-                            </div>
-                        </div>
+        document.getElementById('openSingleCertBtn')?.addEventListener('click', () => {
+            if (!elig.unlocked) {
+                openModal('Peringatan Akses Sertifikat', `
+                    <div style="background:#fffbeb; border:1px solid #fcd34d; border-radius:10px; padding:16px; color:#92400e;">
+                        <p style="font-weight:700; font-size:14px; margin:0 0 6px;">Sertifikat Belum Dapat Diakses</p>
+                        <p style="font-size:13px; margin:0 0 8px;">Sertifikat baru dapat diakses setelah seluruh materi dan kuis selesai dikerjakan.</p>
+                        <p style="font-size:13px; margin:0;">Progres Anda saat ini: Materi <strong>${elig.completedMaterials}/${elig.totalMaterials}</strong> &middot; Kuis <strong>${elig.completedQuizzes}/${elig.totalQuizzes}</strong>.</p>
                     </div>
-                    <div class="cert-print-actions" style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
-                        <button type="button" class="p-btn" id="certCloseBtn">Tutup</button>
-                        <button type="button" class="p-btn p-btn-primary" id="certPrintBtn">Cetak / Simpan PDF</button>
+                    <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px; flex-wrap:wrap;">
+                        <button type="button" class="p-btn" id="certWarnCloseBtn">Tutup</button>
+                        <button type="button" class="p-btn" id="certWarnMatBtn">Buka Materi</button>
+                        <button type="button" class="p-btn p-btn-primary" id="certWarnQuizBtn">Kerjakan Kuis</button>
                     </div>
                 `);
+                document.getElementById('certWarnCloseBtn')?.addEventListener('click', closeModal);
+                document.getElementById('certWarnMatBtn')?.addEventListener('click', () => { closeModal(); navigateTo('materi'); });
+                document.getElementById('certWarnQuizBtn')?.addEventListener('click', () => { closeModal(); navigateTo('kuis'); });
+                return;
+            }
 
-                document.getElementById('certPrintBtn')?.addEventListener('click', () => window.print());
-                document.getElementById('certCloseBtn')?.addEventListener('click', closeModal);
-            });
-        });
+            if (!hasPdf) {
+                openModal('Sertifikat Belum Tersedia', `
+                    <div style="background:#f8fafc; border:1px solid var(--border); border-radius:10px; padding:16px; color:var(--text-muted);">
+                        <p style="font-weight:700; font-size:14px; color:var(--text); margin:0 0 6px;">File PDF Sertifikat Belum Diunggah</p>
+                        <p style="font-size:13px; margin:0;">Admin belum mengunggah file PDF sertifikat. Silakan hubungi administrator.</p>
+                    </div>
+                    <div style="display:flex; justify-content:flex-end; margin-top:14px;">
+                        <button type="button" class="p-btn p-btn-primary" id="certNoPdfCloseBtn">Tutup</button>
+                    </div>
+                `);
+                document.getElementById('certNoPdfCloseBtn')?.addEventListener('click', closeModal);
+                return;
+            }
 
-        container.querySelectorAll('[data-goto-quiz]').forEach(btn => {
-            btn.addEventListener('click', () => openQuizModal(btn.dataset.gotoQuiz));
+            const downloadName = certCfg.certificatePdfName || 'Sertifikat-SILENTUR-DesaKepri.pdf';
+            openModal(certCfg.certTitle || 'Sertifikat Kompetensi', `
+                <iframe src="${escapeHtml(certCfg.certificatePdfUrl)}" title="Sertifikat PDF"
+                    style="width:100%; height:460px; border:1px solid var(--border); border-radius:10px; background:#fff;"></iframe>
+                <div class="cert-print-actions" style="display:flex; justify-content:flex-end; gap:10px; margin-top:14px; flex-wrap:wrap;">
+                    <button type="button" class="p-btn" id="certCloseBtn">Tutup</button>
+                    <a href="${escapeHtml(certCfg.certificatePdfUrl)}" download="${escapeHtml(downloadName)}" target="_blank" rel="noopener"
+                        class="p-btn p-btn-primary" style="text-decoration:none; display:inline-flex; align-items:center;">Unduh Sertifikat (PDF)</a>
+                </div>
+            `);
+            document.getElementById('certCloseBtn')?.addEventListener('click', closeModal);
         });
     }
 
@@ -1137,14 +1118,13 @@
             el.addEventListener('click', (e) => {
                 e.preventDefault();
                 if (el.dataset.navTarget === 'sertifikat' && el.classList.contains('qb-cta') && currentSession && !isAdminSession(currentSession)) {
-                    const minScore = getCertMinScore();
-                    const progress = getUserProgress(currentSession.id);
-                    const hasCert = Object.values(progress.quizResults || {}).some(q => (q.score || 0) >= minScore);
-                    if (!hasCert) {
+                    const elig = getCertificateEligibility(currentSession.id);
+                    if (!elig.unlocked) {
                         openModal('Peringatan Akses Sertifikat', `
                             <div style="background:#fffbeb; border:1px solid #fcd34d; border-radius:10px; padding:16px; color:#92400e;">
                                 <p style="font-weight:700; font-size:14px; margin:0 0 6px;">Sertifikat Belum Tersedia</p>
-                                <p style="font-size:13px; margin:0;">Anda belum memiliki modul dengan nilai minimal <strong>${minScore}</strong>. Selesaikan kuis evaluasi hingga mencapai nilai ${minScore} untuk dapat mengakses sertifikat.</p>
+                                <p style="font-size:13px; margin:0 0 8px;">Sertifikat baru terbuka setelah seluruh materi dan kuis selesai dikerjakan.</p>
+                                <p style="font-size:13px; margin:0;">Progres Anda: Materi <strong>${elig.completedMaterials}/${elig.totalMaterials}</strong> &middot; Kuis <strong>${elig.completedQuizzes}/${elig.totalQuizzes}</strong>.</p>
                             </div>
                             <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px; flex-wrap:wrap;">
                                 <button type="button" class="p-btn" id="qbCertListBtn">Lihat Daftar Sertifikat</button>

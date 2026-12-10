@@ -12,7 +12,9 @@ const DEFAULT_CERT_SETTINGS = {
     issueCity: 'Tanjungpinang',
     signerTitle: 'Kepala DPMD DU KCAPIL',
     signerName: 'MISBARDI, S.Sos., M.Si',
-    signatureUrl: ''
+    signatureUrl: '',
+    certificatePdfUrl: '',
+    certificatePdfName: ''
 };
 
 const CERT_SETTINGS_STORAGE_KEY = 'dk_certificate_settings';
@@ -436,7 +438,9 @@ function normalizeCertSettings(raw) {
         issueCity: String(src.issueCity ?? src.issue_city ?? DEFAULT_CERT_SETTINGS.issueCity).trim() || DEFAULT_CERT_SETTINGS.issueCity,
         signerTitle: String(src.signerTitle ?? src.signer_title ?? DEFAULT_CERT_SETTINGS.signerTitle).trim() || DEFAULT_CERT_SETTINGS.signerTitle,
         signerName: String(src.signerName ?? src.signer_name ?? DEFAULT_CERT_SETTINGS.signerName).trim() || DEFAULT_CERT_SETTINGS.signerName,
-        signatureUrl: String(src.signatureUrl ?? src.signature_url ?? '').trim()
+        signatureUrl: String(src.signatureUrl ?? src.signature_url ?? '').trim(),
+        certificatePdfUrl: String(src.certificatePdfUrl ?? src.certificate_pdf_url ?? '').trim(),
+        certificatePdfName: String(src.certificatePdfName ?? src.certificate_pdf_name ?? '').trim()
     };
 }
 
@@ -493,6 +497,8 @@ async function saveCertificateSettings(next) {
             signer_title: cfg.signerTitle,
             signer_name: cfg.signerName,
             signature_url: cfg.signatureUrl,
+            certificate_pdf_url: cfg.certificatePdfUrl,
+            certificate_pdf_name: cfg.certificatePdfName,
             updated_at: new Date().toISOString()
         });
         if (error) console.warn('[db] simpan pengaturan sertifikat ke Supabase:', error.message);
@@ -536,4 +542,35 @@ async function uploadCertificateSignature(file) {
     } catch { /* fallback ke data URL jika policy storage belum dimigrasi */ }
 
     return await fileToDataUrl(file);
+}
+
+const MAX_CERT_PDF_BYTES = 10 * 1024 * 1024; // 10 MB
+
+async function uploadCertificatePdf(file) {
+    if (!file) throw new Error('File PDF sertifikat tidak ditemukan.');
+    const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
+    if (!isPdf) {
+        throw new Error('Format file sertifikat harus PDF (.pdf).');
+    }
+    if (file.size > MAX_CERT_PDF_BYTES) {
+        throw new Error('Ukuran file PDF sertifikat maksimal 10 MB.');
+    }
+
+    const path = `certificate-${Date.now()}.pdf`;
+    try {
+        const { error: uploadErr } = await supabaseClient.storage
+            .from('dk-certificates')
+            .upload(path, file, { upsert: true, contentType: 'application/pdf' });
+        if (!uploadErr) {
+            const { data } = supabaseClient.storage.from('dk-certificates').getPublicUrl(path);
+            if (data?.publicUrl) {
+                return { url: data.publicUrl, name: file.name || 'Sertifikat.pdf' };
+            }
+        }
+    } catch { /* fallback ke data URL jika bucket belum dimigrasi */ }
+
+    if (file.size > 2 * 1024 * 1024) {
+        throw new Error('Bucket dk-certificates belum aktif di Supabase. Jalankan migrasi SQL atau gunakan PDF di bawah 2 MB.');
+    }
+    return { url: await fileToDataUrl(file), name: file.name || 'Sertifikat.pdf' };
 }
