@@ -26,7 +26,7 @@ Deno.serve(async (req: Request) => {
     const { email = "", password = "", fullName = "" } = await req.json();
     const cleanEmail = String(email).trim().toLowerCase();
     const cleanPassword = String(password);
-    const cleanName = String(fullName).trim() || cleanEmail.split("@")[0] || "Aparatur Desa";
+    const cleanName = String(fullName).trim();
 
     if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       return json({ error: "Format email tidak valid." }, 400);

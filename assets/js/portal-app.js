@@ -937,7 +937,7 @@
                     </div>
                     <div class="p-form-group">
                         <label for="profName">Nama Lengkap</label>
-                        <input type="text" class="p-input" id="profName" value="${escapeHtml(currentSession.full_name || '')}" required>
+                        <input type="text" class="p-input" id="profName" value="${escapeHtml(currentSession.full_name || '')}" placeholder="Masukkan nama lengkap" required>
                     </div>
                     <div class="p-form-group">
                         <label for="profEmail">Email</label>
@@ -945,11 +945,11 @@
                     </div>
                     <div class="p-form-group">
                         <label for="profPos">Jabatan</label>
-                        <input type="text" class="p-input" id="profPos" value="${escapeHtml(currentSession.position || 'Aparatur Desa')}">
+                        <input type="text" class="p-input" id="profPos" value="${escapeHtml(currentSession.position || '')}" placeholder="Contoh: Sekretaris Desa">
                     </div>
                     <div class="p-form-group">
                         <label for="profVillage">Asal Desa / Kabupaten</label>
-                        <input type="text" class="p-input" id="profVillage" value="${escapeHtml(currentSession.village || 'Provinsi Kepulauan Riau')}">
+                        <input type="text" class="p-input" id="profVillage" value="${escapeHtml(currentSession.village || '')}" placeholder="Contoh: Desa Teluk Bakau / Kab. Bintan">
                     </div>
                     <div id="profErr" style="font-size:12.5px; color:#b91c1c; margin-bottom:10px; display:none;"></div>
                     <div id="profMsg" style="font-size:12.5px; color:var(--green-dark); margin-bottom:10px; display:none;">Profil berhasil diperbarui.</div>
@@ -1229,13 +1229,8 @@
 
     // 11. LAYANAN PENGADUAN & FAQ
     function renderPengaduanFaq(container) {
-        const storageKey = 'silentur_pengaduan_list';
-        let tickets = [];
-        try {
-            tickets = JSON.parse(localStorage.getItem(storageKey) || '[]');
-        } catch (e) {
-            tickets = [];
-        }
+        try { localStorage.removeItem('silentur_pengaduan_list'); } catch (e) {}
+        const tickets = getComplaints();
 
         const faqs = [
             {
@@ -1351,17 +1346,8 @@
             const pesan = document.getElementById('pgPesan').value.trim();
             if (!nama || !jabatan || !pesan) return;
 
-            tickets.unshift({
-                id: 'pg-' + Date.now(),
-                nama,
-                jabatan,
-                kategori,
-                pesan,
-                status: 'Diterima',
-                date: new Date().toISOString()
-            });
-            localStorage.setItem(storageKey, JSON.stringify(tickets));
-            openModal('Pengaduan Terkirim', '<p style="font-size:13.5px; color:var(--text-muted);">Terima kasih. Pengaduan Anda telah dicatat dan akan segera ditindaklanjuti oleh tim pengelola SILENTUR DESA KEPRI.</p>');
+            addComplaint({ nama, jabatan, kategori, pesan });
+            openModal('Pengaduan Terkirim', '<p style="font-size:13.5px; color:var(--text-muted);">Terima kasih. Pengaduan Anda telah disimpan ke database dan akan segera ditindaklanjuti oleh tim pengelola SILENTUR DESA KEPRI.</p>');
             renderPengaduanFaq(container);
         });
     }

@@ -27,6 +27,7 @@ const dbCache = {
     quizzes: [],
     announcements: [],
     forum: [],
+    complaints: [],
     progress: null,
     certSettings: { ...DEFAULT_CERT_SETTINGS }
 };
@@ -99,7 +100,7 @@ async function ensureProfile(user) {
     const { data: created, error: insErr } = await supabaseClient.from('dk_profiles').insert({
         id: user.id,
         email: user.email,
-        full_name: meta.full_name || (user.email || '').split('@')[0]
+        full_name: meta.full_name || ''
     }).select('*').single();
     if (insErr) throw insErr;
     return created;
@@ -109,9 +110,9 @@ function toSession(profile) {
     return {
         id: profile.id,
         email: profile.email,
-        full_name: profile.full_name,
-        position: profile.position || 'Aparatur Desa',
-        village: profile.village || 'Provinsi Kepulauan Riau',
+        full_name: profile.full_name || '',
+        position: profile.position || '',
+        village: profile.village || '',
         avatar_url: profile.avatar_url || '',
         role: profile.role || 'user'
     };
@@ -127,20 +128,31 @@ async function loadAll() {
     const profile = await ensureProfile(session.user);
     dbCache.session = toSession(profile);
 
-    const [classes, materials, quizzes, announcements, posts, replies, progress] = await Promise.all([
+    const [classes, materials, quizzes, announcements, posts, replies, progress, complaints] = await Promise.all([
         fetchAll(supabaseClient.from('dk_classes').select('*').order('created_at')),
         fetchAll(supabaseClient.from('dk_materials').select('*').order('created_at')),
         fetchAll(supabaseClient.from('dk_quizzes').select('*').order('created_at')),
         fetchAll(supabaseClient.from('dk_announcements').select('*').order('date', { ascending: false }).order('created_at', { ascending: false })),
         fetchAll(supabaseClient.from('dk_forum_posts').select('*').order('created_at', { ascending: false })),
         fetchAll(supabaseClient.from('dk_forum_replies').select('*').order('created_at')),
-        fetchAll(supabaseClient.from('dk_progress').select('*').eq('user_id', session.user.id))
+        fetchAll(supabaseClient.from('dk_progress').select('*').eq('user_id', session.user.id)),
+        fetchAll(supabaseClient.from('dk_complaints').select('*').order('created_at', { ascending: false })).catch(() => [])
     ]);
 
     dbCache.classes = classes.map(mapClass.fromRow);
     dbCache.materials = materials.map(mapMaterial.fromRow);
     dbCache.quizzes = quizzes.map(mapQuiz.fromRow);
     dbCache.announcements = announcements.map(mapAnnouncement.fromRow);
+    dbCache.complaints = complaints.map(c => ({
+        id: c.id,
+        user_id: c.user_id,
+        nama: c.nama,
+        jabatan: c.jabatan,
+        kategori: c.kategori,
+        pesan: c.pesan,
+        status: c.status,
+        date: c.created_at
+    }));
     dbCache.forum = posts.map(p => ({
         id: p.id, title: p.title, category: p.category, author: p.author, date: p.date, body: p.body,
         replies: replies.filter(r => r.post_id === p.id).map(r => ({
@@ -209,7 +221,7 @@ async function localSignUp({ fullName = '', email, password }) {
             body: JSON.stringify({
                 email: cleanEmail,
                 password,
-                fullName: fullName.trim() || cleanEmail.split('@')[0]
+                fullName: fullName.trim()
             })
         });
         const body = await resp.json().catch(() => ({}));
@@ -246,9 +258,9 @@ const ALLOWED_AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gi
 function updateUserProfile(userId, { full_name, position, village, avatar_url }) {
     if (!dbCache.session || dbCache.session.id !== userId) return null;
     const patch = {
-        full_name: full_name.trim() || dbCache.session.full_name,
-        position: position.trim() || 'Aparatur Desa',
-        village: village.trim() || 'Provinsi Kepulauan Riau'
+        full_name: full_name.trim(),
+        position: position.trim(),
+        village: village.trim()
     };
     if (avatar_url !== undefined) {
         patch.avatar_url = avatar_url;
@@ -573,4 +585,33 @@ async function uploadCertificatePdf(file) {
         throw new Error('Bucket dk-certificates belum aktif di Supabase. Jalankan migrasi SQL atau gunakan PDF di bawah 2 MB.');
     }
     return { url: await fileToDataUrl(file), name: file.name || 'Sertifikat.pdf' };
+}
+
+function getComplaints() {
+    return dbCache.complaints || [];
+}
+
+function addComplaint({ nama, jabatan, kategori, pesan }) {
+    if (!dbCache.session) return null;
+    const item = {
+        id: 'pg-' + Date.now(),
+        user_id: dbCache.session.id,
+        nama: String(nama || '').trim(),
+        jabatan: String(jabatan || '').trim(),
+        kategori: String(kategori || '').trim(),
+        pesan: String(pesan || '').trim(),
+        status: 'Diterima',
+        date: new Date().toISOString()
+    };
+    dbCache.complaints.unshift(item);
+    enqueueWrite('pengaduan', () => supabaseClient.from('dk_complaints').insert({
+        id: item.id,
+        user_id: item.user_id,
+        nama: item.nama,
+        jabatan: item.jabatan,
+        kategori: item.kategori,
+        pesan: item.pesan,
+        status: item.status
+    }));
+    return item;
 }

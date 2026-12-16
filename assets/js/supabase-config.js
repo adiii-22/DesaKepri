@@ -1,7 +1,7 @@
 // Konfigurasi Supabase untuk SILENTUR DESA KEPRI
 // Publishable key aman dipakai di browser — akses data dibatasi RLS di database.
-const SUPABASE_URL = 'https://xeyxjyfaafontcudxebo.supabase.co';
-const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_bKWeA0FzZ_b1ZkaI2XCtVQ_Lr2xWb6P';
+const SUPABASE_URL = 'https://blwxetaqqscreqgeuhjs.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_1GzTw4iV3lMKvD7VmrQRmw_YA1N5tHM';
 
 // Username singkat di form login -> email akun Supabase.
 // Hak admin ditentukan kolom role di tabel dk_profiles, bukan daftar ini.
