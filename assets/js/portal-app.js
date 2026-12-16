@@ -75,6 +75,9 @@
             forum: 'forum',
             sertifikat: 'sertifikat',
             riwayat: 'riwayat',
+            'profil-silentur': 'profil-silentur',
+            'pengaduan-faq': 'pengaduan-faq',
+            'kontak-layanan': 'kontak-layanan',
             profil: 'profil'
         };
         const topnavMap = {
@@ -184,6 +187,15 @@
                 break;
             case 'riwayat':
                 renderRiwayat(container);
+                break;
+            case 'profil-silentur':
+                renderProfilSilentur(container);
+                break;
+            case 'pengaduan-faq':
+                renderPengaduanFaq(container);
+                break;
+            case 'kontak-layanan':
+                renderKontakLayanan(container);
                 break;
             case 'profil':
                 renderProfil(container);
@@ -1081,6 +1093,384 @@
                 </div>
             `).join('') : '<div class="surface-card">Belum ada pengumuman.</div>'}
         `;
+    }
+
+    // 10. PROFILE SILENTUR
+    function renderProfilSilentur(container) {
+        container.innerHTML = `
+            <div class="panel-head">
+                <div class="panel-head-left">
+                    <svg class="panel-head-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 10h.01M15 10h.01M9 14h.01M15 14h.01"/><path d="M10 21v-4h4v4"/></svg>
+                    <div>
+                        <h1 class="panel-head-title">Profile SILENTUR DESA KEPRI</h1>
+                        <p class="panel-head-sub">Informasi sistem, visi misi, fitur utama, manfaat, dan panduan akses portal.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="silentur-hero">
+                <span class="silentur-hero-badge">PROFIL SISTEM</span>
+                <h2 class="silentur-hero-title">SILENTUR DESA KEPRI</h2>
+                <p class="silentur-hero-sub">Sistem E-learning Aparatur Desa Provinsi Kepulauan Riau</p>
+                <div class="silentur-hero-meta">
+                    <span><strong>Pengelola:</strong> Dinas Pemberdayaan Masyarakat dan Desa (DPMD) Provinsi Kepulauan Riau</span>
+                    <span class="silentur-tagline">“Belajar Lebih Mudah, Membangun Desa Lebih Maju”</span>
+                </div>
+            </div>
+
+            <div class="two-col-grid">
+                <div class="surface-card">
+                    <h3 class="info-section-title"><span class="info-num-badge">1</span> Latar Belakang</h3>
+                    <p style="font-size:13px; color:var(--text-muted); line-height:1.65;">
+                        Provinsi Kepri terdiri dari banyak pulau dengan jarak yang jauh. Aparatur desa sering kesulitan ikut pelatihan tatap muka di Tanjungpinang / Batam karena biaya dan transportasi. SILENTUR hadir agar belajar bisa dari desa masing-masing, kapan saja, lewat HP / laptop.
+                    </p>
+                </div>
+
+                <div class="surface-card">
+                    <h3 class="info-section-title"><span class="info-num-badge">2</span> Visi</h3>
+                    <p style="font-size:14px; font-weight:600; color:var(--text); line-height:1.6; background:#f4fbf7; border:1px solid #d5efe0; border-radius:8px; padding:14px;">
+                        “Terwujudnya Aparatur Desa Kepri yang Kompeten, Profesional, dan Digital.”
+                    </p>
+                </div>
+
+                <div class="surface-card">
+                    <h3 class="info-section-title"><span class="info-num-badge">3</span> Misi</h3>
+                    <ul class="info-list">
+                        <li>Meningkatkan kapasitas Kepala Desa, Perangkat Desa, dan BPD</li>
+                        <li>Menyediakan materi pembelajaran yang mudah diakses</li>
+                        <li>Mengurangi biaya pelatihan dan perjalanan dinas</li>
+                        <li>Membangun sistem sertifikasi yang terukur</li>
+                    </ul>
+                </div>
+
+                <div class="surface-card">
+                    <h3 class="info-section-title"><span class="info-num-badge">4</span> Sasaran Pengguna</h3>
+                    <ul class="info-list">
+                        <li>Kepala Desa / Lurah</li>
+                        <li>Sekretaris Desa</li>
+                        <li>Kaur dan Kasi Desa</li>
+                        <li>BPD</li>
+                        <li>Pendamping Desa</li>
+                        <li>ASN Pembina Desa di DPMD / Kecamatan</li>
+                    </ul>
+                </div>
+
+                <div class="surface-card">
+                    <h3 class="info-section-title"><span class="info-num-badge">5</span> Fitur Utama</h3>
+                    <ul class="info-list">
+                        <li><strong>Materi Pembelajaran:</strong> Video, Modul PDF, dan E-book</li>
+                        <li><strong>Kelas Online:</strong> Manajemen Keuangan Desa, Pengelolaan Aset Desa, Administrasi Desa, BUMDes, dan Pelayanan Publik</li>
+                        <li><strong>Kuis &amp; Ujian Online:</strong> Otomatis dinilai</li>
+                        <li><strong>Sertifikat Digital:</strong> Langsung terbit setelah lulus</li>
+                        <li><strong>Forum Diskusi:</strong> Tanya jawab antar aparatur desa se-Kepri</li>
+                        <li><strong>Dashboard Monitoring:</strong> Untuk Camat dan DPMD memantau progres belajar</li>
+                    </ul>
+                </div>
+
+                <div class="surface-card">
+                    <h3 class="info-section-title"><span class="info-num-badge">6</span> Manfaat</h3>
+                    <ul class="info-list">
+                        <li>Belajar tanpa harus meninggalkan desa</li>
+                        <li>Materi selalu update sesuai regulasi terbaru</li>
+                        <li>Ada bukti sertifikat untuk penilaian kinerja</li>
+                        <li>Hemat anggaran pelatihan</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="surface-card">
+                <h3 class="info-section-title"><span class="info-num-badge">7</span> Cara Akses</h3>
+                <div class="step-list">
+                    <div class="step-box">
+                        <span class="step-box-num">1</span>
+                        <div style="font-size:13px; color:var(--text);">Buka website / aplikasi <strong>SILENTUR DESA KEPRI</strong></div>
+                    </div>
+                    <div class="step-box">
+                        <span class="step-box-num">2</span>
+                        <div style="font-size:13px; color:var(--text);">Login pakai <strong>NIK / Email Dinas</strong></div>
+                    </div>
+                    <div class="step-box">
+                        <span class="step-box-num">3</span>
+                        <div style="font-size:13px; color:var(--text);">Pilih <strong>kelas / modul</strong></div>
+                    </div>
+                    <div class="step-box">
+                        <span class="step-box-num">4</span>
+                        <div style="font-size:13px; color:var(--text);">Kerjakan <strong>kuis</strong>, lalu unduh <strong>sertifikat</strong></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="surface-card" style="margin-top:16px;">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:12px;">
+                    <div>
+                        <h3 class="info-section-title" style="margin-bottom:2px;">
+                            <svg style="width:18px; height:18px; color:var(--green-dark); flex-shrink:0;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                            Lokasi Kantor Pengelola (DPMD DUKCAPIL Provinsi Kepulauan Riau)
+                        </h3>
+                        <p style="font-size:12.5px; color:var(--text-soft);">Dinas Pemberdayaan Masyarakat dan Desa, Kependudukan dan Catatan Sipil Provinsi Kepulauan Riau</p>
+                    </div>
+                    <a href="https://maps.app.goo.gl/ZkzRCi4JMeKbF4Ew6" target="_blank" rel="noopener" class="p-btn p-btn-outline-green">Buka di Google Maps</a>
+                </div>
+                <div style="border-radius:10px; overflow:hidden; border:1px solid var(--border); background:#f4f6f5;">
+                    <iframe
+                        title="Lokasi DPMD DUKCAPIL Provinsi Kepulauan Riau"
+                        src="https://www.google.com/maps?q=0.8756183,104.4443004&hl=id&z=16&output=embed"
+                        width="100%"
+                        height="320"
+                        style="border:0; display:block;"
+                        loading="lazy"
+                        referrerpolicy="no-referrer-when-downgrade"
+                        allowfullscreen>
+                    </iframe>
+                </div>
+            </div>
+        `;
+    }
+
+    // 11. LAYANAN PENGADUAN & FAQ
+    function renderPengaduanFaq(container) {
+        const storageKey = 'silentur_pengaduan_list';
+        let tickets = [];
+        try {
+            tickets = JSON.parse(localStorage.getItem(storageKey) || '[]');
+        } catch (e) {
+            tickets = [];
+        }
+
+        const faqs = [
+            {
+                q: 'Bagaimana cara login ke portal SILENTUR DESA KEPRI?',
+                a: 'Gunakan NIK atau Email Dinas yang telah terdaftar pada halaman login. Jika mengalami kendala akun, silakan sampaikan melalui formulir pengaduan di samping atau hubungi admin DPMD.'
+            },
+            {
+                q: 'Apakah pembelajaran bisa diakses melalui HP dari desa pulau?',
+                a: 'Ya. Portal SILENTUR DESA KEPRI dirancang responsif dan ringan sehingga dapat diakses melalui HP maupun laptop kapan saja tanpa perlu meninggalkan desa.'
+            },
+            {
+                q: 'Kapan sertifikat digital dapat diunduh?',
+                a: 'Sertifikat digital otomatis terbuka dan dapat diunduh setelah Anda menyelesaikan seluruh materi pembelajaran dan lulus kuis/ujian pada kelas terkait.'
+            },
+            {
+                q: 'Apa saja topik kelas yang tersedia di SILENTUR?',
+                a: 'Tersedia kelas Manajemen Keuangan Desa, Pengelolaan Aset Desa, Administrasi Desa, BUMDes, dan Pelayanan Publik yang diperbarui sesuai regulasi terbaru.'
+            },
+            {
+                q: 'Bagaimana jika terdapat kendala teknis atau kesalahan data sertifikat?',
+                a: 'Kirimkan laporan melalui formulir Layanan Pengaduan di halaman ini dengan memilih kategori yang sesuai agar segera ditindaklanjuti tim pengelola DPMD Provinsi Kepulauan Riau.'
+            }
+        ];
+
+        container.innerHTML = `
+            <div class="panel-head">
+                <div class="panel-head-left">
+                    <svg class="panel-head-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/><path d="M4.93 4.93l4.24 4.24M14.83 14.83l4.24 4.24M14.83 9.17l4.24-4.24M4.93 19.07l4.24-4.24"/></svg>
+                    <div>
+                        <h1 class="panel-head-title">Layanan Pengaduan &amp; FAQ</h1>
+                        <p class="panel-head-sub">Sampaikan kendala teknis maupun pertanyaan, atau lihat jawaban yang sering diajukan.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="two-col-grid">
+                <div class="surface-card">
+                    <h3 class="info-section-title" style="margin-bottom:14px;">Formulir Layanan Pengaduan</h3>
+                    <form id="pengaduanForm">
+                        <div class="p-form-group">
+                            <label for="pgNama">Nama Lengkap</label>
+                            <input id="pgNama" class="p-input" type="text" required value="${escapeHtml(currentSession.full_name || '')}" placeholder="Nama lengkap Anda">
+                        </div>
+                        <div class="p-form-group">
+                            <label for="pgJabatan">Jabatan / Asal Desa atau Kecamatan</label>
+                            <input id="pgJabatan" class="p-input" type="text" required placeholder="Contoh: Sekretaris Desa / Kec. Bintan Timur">
+                        </div>
+                        <div class="p-form-group">
+                            <label for="pgKategori">Kategori Pengaduan</label>
+                            <select id="pgKategori" class="p-select">
+                                <option value="Akun &amp; Login">Akun &amp; Login</option>
+                                <option value="Materi &amp; Kelas">Materi &amp; Kelas</option>
+                                <option value="Kuis &amp; Sertifikat">Kuis &amp; Sertifikat</option>
+                                <option value="Kendala Teknis">Kendala Teknis</option>
+                                <option value="Lainnya">Lainnya</option>
+                            </select>
+                        </div>
+                        <div class="p-form-group">
+                            <label for="pgPesan">Detail Pengaduan</label>
+                            <textarea id="pgPesan" class="p-textarea" rows="4" required placeholder="Jelaskan kendala atau masukan Anda secara ringkas..."></textarea>
+                        </div>
+                        <button type="submit" class="p-btn p-btn-primary">Kirim Pengaduan</button>
+                    </form>
+                    <div id="pgListWrap" style="margin-top:18px;">
+                        ${tickets.length ? `
+                            <h4 style="font-size:13px; font-weight:700; margin-bottom:8px; color:var(--text);">Riwayat Pengaduan Anda</h4>
+                            <div class="item-list">
+                                ${tickets.slice(0, 5).map(t => `
+                                    <div class="item-row">
+                                        <div class="item-row-main">
+                                            <div class="item-row-title">${escapeHtml(t.kategori)} — ${escapeHtml(t.jabatan)}</div>
+                                            <div style="font-size:12.5px; color:var(--text-muted); margin-top:2px;">${escapeHtml(t.pesan)}</div>
+                                            <div class="item-row-meta">
+                                                <span class="tag-pill">${escapeHtml(t.status)}</span>
+                                                <span>${formatDate(t.date)}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        ` : ''}
+                    </div>
+                </div>
+
+                <div class="surface-card">
+                    <h3 class="info-section-title" style="margin-bottom:14px;">Pertanyaan yang Sering Diajukan (FAQ)</h3>
+                    <div id="faqList">
+                        ${faqs.map((item, idx) => `
+                            <div class="faq-item ${idx === 0 ? 'open' : ''}">
+                                <button type="button" class="faq-q">
+                                    <span>${escapeHtml(item.q)}</span>
+                                    <svg class="faq-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+                                </button>
+                                <div class="faq-a">${escapeHtml(item.a)}</div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            </div>
+        `;
+
+        container.querySelectorAll('.faq-q').forEach(btn => {
+            btn.addEventListener('click', () => {
+                btn.closest('.faq-item').classList.toggle('open');
+            });
+        });
+
+        document.getElementById('pengaduanForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const nama = document.getElementById('pgNama').value.trim();
+            const jabatan = document.getElementById('pgJabatan').value.trim();
+            const kategori = document.getElementById('pgKategori').value;
+            const pesan = document.getElementById('pgPesan').value.trim();
+            if (!nama || !jabatan || !pesan) return;
+
+            tickets.unshift({
+                id: 'pg-' + Date.now(),
+                nama,
+                jabatan,
+                kategori,
+                pesan,
+                status: 'Diterima',
+                date: new Date().toISOString()
+            });
+            localStorage.setItem(storageKey, JSON.stringify(tickets));
+            openModal('Pengaduan Terkirim', '<p style="font-size:13.5px; color:var(--text-muted);">Terima kasih. Pengaduan Anda telah dicatat dan akan segera ditindaklanjuti oleh tim pengelola SILENTUR DESA KEPRI.</p>');
+            renderPengaduanFaq(container);
+        });
+    }
+
+    // 12. KONTAK DAN LAYANAN
+    function renderKontakLayanan(container) {
+        container.innerHTML = `
+            <div class="panel-head">
+                <div class="panel-head-left">
+                    <svg class="panel-head-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
+                    <div>
+                        <h1 class="panel-head-title">Kontak dan Layanan</h1>
+                        <p class="panel-head-sub">Kanal komunikasi resmi dan layanan pendampingan DPMD Provinsi Kepulauan Riau.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="two-col-grid">
+                <div class="surface-card">
+                    <h3 class="info-section-title" style="margin-bottom:14px;">Kontak Resmi Pengelola</h3>
+                    <div class="contact-row">
+                        <div class="contact-icon-wrap">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V7l7-4 7 4v14"/></svg>
+                        </div>
+                        <div>
+                            <div style="font-size:13.5px; font-weight:700; color:var(--text);">Dinas Pemberdayaan Masyarakat dan Desa (DPMD)</div>
+                            <div style="font-size:12.5px; color:var(--text-muted);">Provinsi Kepulauan Riau — Pengelola Resmi SILENTUR DESA KEPRI</div>
+                        </div>
+                    </div>
+
+                    <div class="contact-row">
+                        <div class="contact-icon-wrap">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+                        </div>
+                        <div>
+                            <div style="font-size:13.5px; font-weight:700; color:var(--text);">WhatsApp Helpdesk</div>
+                            <div style="font-size:12.5px; color:var(--text-muted);"><a href="https://wa.me/6281313161895" target="_blank" rel="noopener" style="color:var(--green-dark); font-weight:600;">+62 813-1316-1895</a></div>
+                        </div>
+                    </div>
+
+                    <div class="contact-row">
+                        <div class="contact-icon-wrap">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><path d="M22 6l-10 7L2 6"/></svg>
+                        </div>
+                        <div>
+                            <div style="font-size:13.5px; font-weight:700; color:var(--text);">Email SILENTUR</div>
+                            <div style="font-size:12.5px; color:var(--text-soft); font-style:italic;">Menunggu pembaruan alamat email resmi</div>
+                        </div>
+                    </div>
+
+                    <div class="contact-row">
+                        <div class="contact-icon-wrap">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><path d="M22 6l-10 7L2 6"/></svg>
+                        </div>
+                        <div>
+                            <div style="font-size:13.5px; font-weight:700; color:var(--text);">Email DPMD Provinsi Kepulauan Riau</div>
+                            <div style="font-size:12.5px; color:var(--text-muted);"><a href="mailto:dmpmd@kepriprov.go.id" style="color:var(--green-dark); font-weight:600;">dmpmd@kepriprov.go.id</a></div>
+                        </div>
+                    </div>
+
+                    <div class="contact-row" style="margin-bottom:0;">
+                        <div class="contact-icon-wrap">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                        </div>
+                        <div>
+                            <div style="font-size:13.5px; font-weight:700; color:var(--text);">Jam Operasional Layanan</div>
+                            <div style="font-size:12.5px; color:var(--text-muted);">Senin – Jumat, pukul 08.00 – 16.00 WIB</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="surface-card">
+                    <h3 class="info-section-title" style="margin-bottom:14px;">Daftar Layanan Portal</h3>
+                    <div class="item-list">
+                        <div class="item-row">
+                            <div class="item-row-main">
+                                <div class="item-row-title">Bantuan Akun &amp; Login NIK / Email Dinas</div>
+                                <div style="font-size:12.5px; color:var(--text-muted); margin-top:2px;">Aktivasi akun aparatur desa, pembaruan profil, dan pemulihan akses login.</div>
+                            </div>
+                        </div>
+                        <div class="item-row">
+                            <div class="item-row-main">
+                                <div class="item-row-title">Konsultasi Kelas &amp; Materi Pembelajaran</div>
+                                <div style="font-size:12.5px; color:var(--text-muted); margin-top:2px;">Pendampingan akses modul PDF, video, e-book, dan kelas online pemerintahan desa.</div>
+                            </div>
+                        </div>
+                        <div class="item-row">
+                            <div class="item-row-main">
+                                <div class="item-row-title">Verifikasi &amp; Dukungan Sertifikat Digital</div>
+                                <div style="font-size:12.5px; color:var(--text-muted); margin-top:2px;">Bantuan penerbitan dan validasi sertifikat kelulusan untuk penilaian kinerja.</div>
+                            </div>
+                        </div>
+                        <div class="item-row">
+                            <div class="item-row-main">
+                                <div class="item-row-title">Monitoring Progres Kecamatan &amp; DPMD</div>
+                                <div style="font-size:12.5px; color:var(--text-muted); margin-top:2px;">Koordinasi pemantauan partisipasi belajar aparatur desa oleh Camat dan ASN Pembina.</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:16px;">
+                        <button type="button" class="p-btn p-btn-primary" id="goPengaduanBtn">Buka Layanan Pengaduan &amp; FAQ</button>
+                        <button type="button" class="p-btn p-btn-outline-green" id="goForumBtn">Buka Forum Diskusi</button>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        document.getElementById('goPengaduanBtn')?.addEventListener('click', () => navigateTo('pengaduan-faq'));
+        document.getElementById('goForumBtn')?.addEventListener('click', () => navigateTo('forum'));
     }
 
     // ===== Init =====
